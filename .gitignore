@@ -1,0 +1,5 @@
+# Données de l’entreprise : jamais dans ce dépôt public
+*.xlsx
+*.xls
+*.csv
+node_modules/

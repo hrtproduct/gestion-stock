@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Gestion de stock</title>
+<meta name="claude:search" content="Application partagée de gestion de stock en français : articles, entrées, sorties, inventaires, commandes fournisseurs. Chaque personne se connecte et chaque mouvement porte son nom. Alertes de rupture, stock de sécurité, point de commande et quantités à commander calculés. Tableau réglé noir, pierre et brique, avec une jauge par article. Aussi appelée suivi d'inventaire, magasin, WMS simple.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<claude-header id="tete"><strong>Gestion de stock</strong><span id="moi"></span></claude-header>
+<div id="bandeau" hidden></div>
+<nav id="nav" aria-label="Rubriques" hidden></nav>
+<main id="vue"><p class="vide">Connexion à la base…</p></main>
+<dialog id="dlg" aria-labelledby="dlgt"></dialog>
+<div id="toast" popover="manual" role="status"></div>
+<script src="calc.js"></script>
+<script src="etude.js"></script>
+<script src="app.js"></script>
+</body></html>
