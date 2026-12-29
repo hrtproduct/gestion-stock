@@ -68,7 +68,7 @@ const nomU = id => D.utilisateurs[id]?.nom || 'Utilisateur inconnu';
 const nomF = id => D.fournisseurs[id]?.nom || 'Sans fournisseur';
 const art = id => D.articles[id] || { nom: 'Article inconnu', unite: '' };
 const qu = (q, id) => nb(q) + (art(id).unite ? ' ' + esc(art(id).unite) : '');
-const ico = { accueil: '<path d="M4 6l2 2 3-3M4 13l2 2 3-3M4 20h4M13 7h7M13 14h7M13 20h7"/>', articles: '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>', panier: '<path d="M4 10h16l-2 10H6zM8 10l3-6M16 10l-3-6"/>', journal: '<path d="M12 4a8 8 0 1 1-8 8M4 5v5h5M12 8v5l3 2"/>', commandes: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7zM7 19h.01M17 19h.01"/>', adresses: '<path d="M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"/>', moi: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-5 4-6 8-6s7 1 8 6"/>', equipe: '<path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.500 20c.8-4 3-5 6.500-5s5.700 1 6.500 5M16 4.500a3.500 3.500 0 0 1 0 6.500M18 15.500c2 .7 3 2 3.500 4.500"/>', etude: '<path d="M12 6c-2-1.500-5-2-8-2v14c3 0 6 .5 8 2 2-1.500 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/>', reglages: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5"/>', plus: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>' };
+const ico = { accueil: '<path d="M4 6l2 2 3-3M4 13l2 2 3-3M4 20h4M13 7h7M13 14h7M13 20h7"/>', inventaire: '<path d="M9 5H6v16h12V5h-3M9 3h6v4H9zM9 14l2 2 4-4"/>', articles: '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>', panier: '<path d="M4 10h16l-2 10H6zM8 10l3-6M16 10l-3-6"/>', journal: '<path d="M12 4a8 8 0 1 1-8 8M4 5v5h5M12 8v5l3 2"/>', commandes: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7zM7 19h.01M17 19h.01"/>', adresses: '<path d="M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"/>', moi: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-5 4-6 8-6s7 1 8 6"/>', equipe: '<path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.500 20c.8-4 3-5 6.500-5s5.700 1 6.500 5M16 4.500a3.500 3.500 0 0 1 0 6.500M18 15.500c2 .7 3 2 3.500 4.500"/>', etude: '<path d="M12 6c-2-1.500-5-2-8-2v14c3 0 6 .5 8 2 2-1.500 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/>', reglages: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5"/>', plus: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>' };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ico[k]}</svg>`;
 const actifs = () => Object.keys(D.articles).filter(i => !D.articles[i].archive);
 const tri = (a, b) => (art(a).nom || '').localeCompare(art(b).nom || '', 'fr');
@@ -135,7 +135,7 @@ const detailAdr = c => creees()[c] ? c.split('-').map((x, k) => `${k ? PARTIES[k
 const listeAdr = () => `<datalist id="l-adr">${Object.keys(adresses()).sort(parAdr).map(c => `<option value="${esc(c)}">`).join('')}</datalist>`;
 const PAR = { '': ['un article', 'Nom, numéro ou adresse'], nom: ['une désignation', 'Par exemple : vanne'], ref: ['un numéro d’article', 'Par exemple : 10186'], lieu: ['une adresse', 'Par exemple : TR2-D6'] };
 const etiq = () => `Chercher ${PAR[filtre.par][0]}<small>${PAR[filtre.par][1]}</small>`;
-const LOT = 50, filtre = { par: '', ad: '', tri: 'nom', q: '', al: '', etat: '', four: '', jt: '', ju: '', jq: '', jn: 60, n: LOT };
+const LOT = 50, filtre = { par: '', ad: '', iq: '', iv: '', tri: 'nom', q: '', al: '', etat: '', four: '', jt: '', ju: '', jq: '', jn: 60, n: LOT };
 const vide = (t, p, b = '', h = 'h2') => `<div class="vide"><${h}>${t}</${h}><p>${p}</p>${b ? `<div class="act">${b}</div>` : ''}</div>`;
 const titre = (t, act = '', sous = '') => `<div class="titre"><div><h1 tabindex="-1">${t}</h1>${sous ? `<p class="s">${sous}</p>` : ''}</div>${act ? `<div class="act">${act}</div>` : ''}</div>`;
 const optF = v => `<option value="">Sans fournisseur</option>` + Object.keys(D.fournisseurs).sort((a, b) => nomF(a).localeCompare(nomF(b), 'fr')).map(f => `<option value="${esc(f)}"${f === v ? ' selected' : ''}>${esc(nomF(f))}</option>`).join('');
@@ -143,7 +143,25 @@ const plusLoin = (t, h) => `<details id="d-${plat(t).replace(/\W+/g, '-')}"><sum
 const JOURS = t => { const n = Calc.jour(Date.now()) - Calc.jour(t); return n === 0 ? 'Aujourd’hui' : n === 1 ? 'Hier' : new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^./, x => x.toUpperCase()); };
 const heure = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const SOC = (k, t, c = '') => `<button type="button" id="b-${k.toLowerCase()}" class="${c}" data-a="socle" data-k="${k}">${t}</button>`;
+/* Inventaire : on part de l’adresse, on écrit ce qu’on voit. L’écart fait l’entrée ou la sortie. */
+const compte = {}, ecritLe = {};
+const quoiInv = i => { const q = compte[i], s = K.R[i].stock; return q === undefined || q === s ? ['C’est juste', ''] : q === null ? ['Enregistrer', 'Écrivez la quantité.'] : [`Enregistrer ${nb(q)}`, `Écart : ${q > s ? '+' : '−'}${nb(Math.abs(Calc.net(q - s)))}`]; };
+const ligneInv = i => { const e = esc(i), a = art(i), r = K.R[i], q = compte[i] === undefined ? r.stock : compte[i], [b, x] = quoiInv(i); return `<li class="iv"><div><a class="ouvre" id="a-${e}" href="${lien(i)}"><span class="n">${esc(a.nom)}</span>${numero(a)}</a><small>Stock affiché : <strong>${qu(r.stock, i)}</strong></small>${r.verif ? `<span class="et bientot">À recompter</span>` : r.compte === Calc.jour(Date.now()) && ecritLe[i] ? '<span class="et ok">Compté</span>' : ''}</div>
+<div class="cpt" role="group" aria-label="Quantité comptée, ${esc(a.nom)}"><b>J’en vois</b><button type="button" id="im-${e}" data-a="ivpas" data-n="-1" data-i="${e}" aria-label="Un de moins">−</button><input id="iq-${e}" data-iv="${e}" inputmode="decimal" autocomplete="off" aria-label="Quantité comptée" value="${nv(q)}"><button type="button" id="ip-${e}" data-a="ivpas" data-n="1" data-i="${e}" aria-label="Un de plus">+</button></div>
+<div class="act"><span class="s" id="ix-${e}">${x}</span><button class="${x ? 'p' : ''}" id="ib-${e}" data-a="compter" data-i="${e}"${wr()}>${b}</button><button class="l" id="il-${e}" data-a="lieu" data-i="${e}" aria-label="Changer l’adresse de ${esc(a.nom)}"${wr()}>Changer l’adresse</button></div></li>`; };
+const majInv = i => { const [b, x] = quoiInv(i), z = document.getElementById('ib-' + i); if (!z) return; z.textContent = b; z.classList.toggle('p', !!x); document.getElementById('ix-' + i).textContent = x; };
 const VUES = {
+  inventaire: { nom: 'Inventaire', o: .5, si: 'inventaire', coque: () => `${titre('Inventaire', '', 'Allez au rayon, écrivez la quantité que vous voyez.')}
+<div class="cherche"><label for="iq">Chercher une adresse ou un article<small>Par exemple : TR2-D6</small><input id="iq" type="search" data-f="iq" autocomplete="off" enterkeyhint="search" value="${esc(filtre.iq)}"></label></div><div id="corps"></div>`,
+    corps() {
+      const q = filtre.iq.trim(), av = aVerifier(), base = filtre.iv ? av : actifs(), deb = serre(q);
+      // L’adresse d’abord : « TR2-D6 » montre ce rayon, pas un article dont le nom y ressemble.
+      const parLieu = q ? base.filter(i => texteArt(i, 'lieu').startsWith(deb)) : base, l = (deb && parLieu.length ? parLieu : base.filter(i => trouve(i, q))).sort((a, b) => parAdr(art(a).lieu || '~', art(b).lieu || '~') || tri(a, b));
+      const p = av.length || filtre.iv ? `<div class="puces"><button data-a="ivf" data-k="" aria-pressed="${!filtre.iv}">Tous</button><button data-a="ivf" data-k="1" aria-pressed="${!!filtre.iv}">À recompter ${nb(av.length)}</button></div>` : '';
+      if (!l.length) return p + (q ? vide(`Rien pour « ${esc(q)} »`, 'Essayez le début de l’adresse, ou un mot du nom.') : filtre.iv ? vide('Rien à recompter', 'Tout est à jour.') : vide('Aucun article', 'Ajoutez d’abord des articles.'));
+      let h = '', d = null; for (const i of l.slice(0, filtre.n)) { const c = art(i).lieu || ''; if (c !== d) { h += `${d === null ? '' : '</ul></section>'}<section class="pan rayon"><h2>${plaque(i)}</h2>${detailAdr(c) ? `<p class="s">${esc(detailAdr(c))}</p>` : ''}<ul>`; d = c; } h += ligneInv(i); }
+      return `${p}<p class="s" role="status">${plur(l.length, 'article')}</p>${h}</ul></section>${l.length > filtre.n ? `<button data-a="suite">Afficher ${nb(Math.min(LOT, l.length - filtre.n))} articles de plus</button>` : ''}`; } },
+
   articles: { nom: 'Stock', o: 1, coque: () => `${titre('Stock', peut('article') ? `<div class="act adm"><button data-a="importer"${wr()}>Importer un fichier</button><button data-a="exporter">Exporter</button><button data-a="article"${wr()}>Ajouter un article</button></div>` : '')}
 <div class="par" role="group" aria-labelledby="lpar"><span id="lpar">Chercher par</span>${[['nom', 'Désignation'], ['ref', 'Numéro'], ['lieu', 'Adresse']].map(([k, t]) => `<button type="button" data-a="par" data-k="${k}" aria-pressed="${filtre.par === k}">${t}</button>`).join('')}</div>
 <div class="cherche"><label for="fq"><span id="lfq">${etiq()}</span><input id="fq" type="search" data-f="q" autocomplete="off" enterkeyhint="search" value="${esc(filtre.q)}"></label></div>
@@ -225,7 +243,7 @@ ${tard.length ? `<section><h2>Quand vous avez le temps</h2><div class="pan">${ta
   equipe: { nom: 'Équipe', o: 6, si: 'admin', corps() {
     const u = Object.keys(D.utilisateurs).filter(x => !D.utilisateurs[x].systeme), cx = []; for (const d of Object.values(D.connexions)) for (const c of Object.values(d.m || {})) if (c?.u) cx.push(c); cx.sort((a, b) => b.d - a.d);
     const der = {}, nbm = {}; for (const c of cx) der[c.u] ||= c.d; for (const m of mvts) if (m.t !== 'X' && Date.now() - m.d < 30 * J) nbm[m.u] = (nbm[m.u] || 0) + 1;
-    return `${titre('Équipe', SOC('equipe', 'Lien pour l’équipe', 'p') + SOC('comptes', 'Comptes et autorisations'), enLigne.size ? plur(enLigne.size, 'personne connectée', 'personnes connectées') + ' en ce moment' : '')}
+    return `${titre('Équipe', SOC('equipe', 'Lien pour l’équipe', 'p') + SOC('comptes', 'Comptes'), enLigne.size ? plur(enLigne.size, 'personne connectée', 'personnes connectées') + ' en ce moment' : '')}
 <div class="pan"><ul>${u.sort((a, b) => (der[b] || 0) - (der[a] || 0)).map(i => `<li><div class="li"><span class="n">${esc(nomU(i))}${i === moi.id ? ' (vous)' : ''}<small>${D.utilisateurs[i].inactif ? 'Accès coupé. ' : ''}${plur(nbm[i] || 0, 'mouvement')} en 30 jours. Dernière connexion : ${der[i] ? dt(der[i]) : 'inconnue'}</small></span>${enLigne.has(i) ? '<span><i class="en"></i>En ligne</span>' : '<small>Hors ligne</small>'}</div></li>`).join('')}</ul></div>
 <div class="pan">${plusLoin('Voir les dernières connexions', `<ul>${cx.slice(0, 50).map(c => `<li><div class="li"><span class="n">${esc(nomU(c.u))}</span><span class="s">${dt(c.d)}</span></div></li>`).join('') || '<li class="s">Aucune connexion enregistrée.</li>'}</ul>`)}</div>`; } },
 
@@ -252,7 +270,7 @@ ${tard.length ? `<section><h2>Quand vous avez le temps</h2><div class="pan">${ta
 <section class="pan"><h2>Mettre l’application sur l’écran d’accueil</h2><p><strong>iPhone</strong> : ouvrez cette page dans Safari, touchez Partager, puis « Sur l’écran d’accueil ».</p><p style="margin-top:8px"><strong>Android</strong> : ouvrez-la dans Chrome, touchez les trois points, puis « Ajouter à l’écran d’accueil ».</p></section>
 <div class="act" style="margin-top:32px">${SOC('sortir', 'Changer de personne')}${SOCLE.mdp ? SOC('motDePasse', 'Changer de mot de passe') : ''}</div>`; } },
 
-  plus: { nom: 'Plus', corps: () => `${titre('Plus')}<div class="pan menu"><ul>${LISTE().filter(([, x]) => x.o > 4).map(([k, x]) => `<li><a href="#${k}">${x.nom}</a></li>`).join('')}</ul></div>${peut('article') || peut('commande') ? `<h2 class="jour">Articles</h2><div class="pan menu">${peut('article') ? `<button data-a="article"${wr()}>Ajouter un article</button><button data-a="importer"${wr()}>Importer un fichier</button>` : ''}<button data-a="exporter">Exporter le stock</button></div>` : ''}` }
+  plus: { nom: 'Plus', corps: () => `${titre('Plus')}<div class="pan menu"><ul>${LISTE().filter(([k]) => !court(k)).map(([k, x]) => `<li><a href="#${k}">${x.nom}</a></li>`).join('')}</ul></div>${peut('article') || peut('commande') ? `<h2 class="jour">Articles</h2><div class="pan menu">${peut('article') ? `<button data-a="article"${wr()}>Ajouter un article</button><button data-a="importer"${wr()}>Importer un fichier</button>` : ''}<button data-a="exporter">Exporter le stock</button></div>` : ''}` }
 };
 function ligneMvt(m, avecArt) {
   const an = K.annules.has(m.id), qui = an && mvts.find(x => x.t === 'X' && x.a === m.id), quoi = m.t === 'S' ? 'Sortie' : m.t === 'E' ? 'Entrée' : 'Correction', mo = m.r && !['conso', 'achat', 'compte'].includes(m.r) && MOTIF[m.r];
@@ -287,9 +305,9 @@ function previens(v) {
   const cle = 'stock.recompte.' + moi.id, ids = aVerifier().filter(i => K.R[i].verif.u !== moi.id).map(i => K.R[i].verif.id); let vus; try { vus = JSON.parse(mem.get('localStorage', cle)) || []; } catch { vus = []; }
   if (ids.some(x => !vus.includes(x))) { mem.set('localStorage', cle, JSON.stringify(ids)); ouvre('recompter'); }
 }
+const court = k => ['inventaire', 'articles', 'panier', 'accueil'].includes(k);
 function dessineNav(v) {
-  const n = { accueil: actifs().filter(i => K.R[i].acmd > 0).length, panier: nP(), articles: peut('inventaire') ? aVerifier().length : 0 }, L = LISTE(), long = L.length > 5 || peut('article') || peut('commande'), ici = VUES[v].de || v;
-  const court = k => ['articles', 'panier', 'accueil', 'commandes'].includes(k);
+  const n = { accueil: actifs().filter(i => K.R[i].acmd > 0).length, panier: nP(), inventaire: aVerifier().length }, L = LISTE(), long = L.length > 5 || peut('article') || peut('commande'), ici = VUES[v].de || v;
   const h = L.map(([k, x]) => `<a href="#${k}" class="${long && !court(k) ? 'sec' : ''}"${k === ici ? ' aria-current="page"' : ''}>${svg(k)}<span>${x.nom}</span>${n[k] ? `<b>${n[k]}</b>` : ''}</a>`).join('') + (long ? `<a href="#plus" class="plus"${!court(ici) ? ' aria-current="page"' : ''}>${svg('plus')}<span>Plus</span></a>` : '');
   const N = $('#nav'); N.hidden = false; document.body.classList.add('app'); if (N.dataset.h !== h) { const f = N.contains(document.activeElement) && document.activeElement.getAttribute('href'); N.innerHTML = h; N.dataset.h = h; if (f) N.querySelector(`[href="${f}"]`)?.focus(); }
 }
@@ -444,9 +462,16 @@ const ACT = {
   importer: () => ouvre('importer'), seuils: () => ouvre('seuils', { k: 0 }), fournisseurs: () => ouvre('fournisseurs'), four: d => ouvre('four', { id: d.id }), nouvcde: () => ouvre('nouvcde'), commande: d => ouvre('commande', { id: d.id }),
   // Un second appui sur le même bouton revient à la recherche partout.
   par(d) { filtre.par = filtre.par === d.k ? '' : d.k; filtre.n = LOT; for (const b of document.querySelectorAll('[data-a=par]')) b.setAttribute('aria-pressed', b.dataset.k === filtre.par); $('#lfq').innerHTML = etiq(); dessine(); if (filtre.par) $('#fq').focus(); }, partout: () => ACT.par({ k: filtre.par }),
+  ivf: d => { filtre.iv = d.k; filtre.n = LOT; dessine(); },
+  ivpas(d) { const i = d.i, q = compte[i] ?? K.R[i].stock; compte[i] = Math.max(0, Calc.net(q + Number(d.n))); document.getElementById('iq-' + i).value = nv(compte[i]); majInv(i); },
+  async compter(d) {
+    const i = d.i, r = K.R[i], n = compte[i] === undefined ? r.stock : compte[i], z = document.getElementById('iq-' + i); if (n === null || n < 0) { Commun.marque(z, 'Écrivez un nombre.'); return; }
+    const m = Calc.net(n - r.stock), [id] = await ecrisMvts([{ t: 'I', i, q: m, n, r: 'compte' }]); delete compte[i]; ecritLe[i] = 1; dessine();
+    toast(m ? `${art(i).nom} : ${nb(n)} en stock.` : 'Le compte est bon.', m ? ['Annuler', () => garde(async () => { for (let k = 0; k < 40 && !mvts.some(x => x.id === id); k++) { await pause(50); donnees(); } await annule(id); delete ecritLe[i]; toast('Comptage annulé.'); dessine(); })] : undefined);
+  },
   adresse: d => ouvre('adresse', { c: d.c }), creeadr: () => ouvre('creeadr'), lieu: d => ouvre('lieu', { i: d.i }),
   async supradr(d) { oblige(!adresses()[d.c]?.length, 'Un article vient d’être rangé à cette adresse.'); await base.merge('reglages', 'adresses', { l: { [d.c]: null } }); ferme(); toast('Adresse supprimée.', ['Remettre', () => base.merge('reglages', 'adresses', { l: { [d.c]: 1 } })]); },
-  puce: d => { filtre.al = d.k; filtre.n = LOT; dessine(); }, voir: d => { Object.assign(filtre, { al: d.k, q: '', etat: '', four: '' }); location.hash = 'articles'; },
+  puce: d => { filtre.al = d.k; filtre.n = LOT; dessine(); }, voir: d => { if (d.k === 'recompter' && peut('inventaire')) { Object.assign(filtre, { iv: '1', iq: '' }); location.hash = 'inventaire'; return; } Object.assign(filtre, { al: d.k, q: '', etat: '', four: '' }); location.hash = 'articles'; },
   suite: () => { filtre.n += LOT; dessine(); }, effaceq: () => { filtre.q = $('#fq').value = ''; dessine(); $('#fq').focus(); },
   effacef: () => { Object.assign(filtre, { al: '', etat: '', four: '' }); vueMontee = ''; dessine(); $('#fq').focus(); }, effacej: () => { Object.assign(filtre, { jq: '', jt: '', ju: '' }); vueMontee = ''; dessine(); $('#jq').focus(); },
   histo: d => { Object.assign(filtre, { jq: art(d.i).nom, jt: '', ju: '', jn: 60 }); location.hash = 'journal'; },
@@ -552,6 +577,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (ENV[f.dataset.s]) garde(() => ENV[f.dataset.s](e.submitter?.value, f), f, e.submitter || f.querySelector('.p')); });
 document.addEventListener('input', e => { const k = e.target.dataset?.f; if (k && connecte) { filtre[k] = e.target.value; filtre.n = LOT; if (k !== 'q' && k[0] === 'j') filtre.jn = 60; dessine(); if (k === 'q' && scrollY > 200) scrollTo(0, 0); } });
 document.addEventListener('input', e => { const i = e.target.dataset?.pq; if (!i || !panier[i]) return; const v = num(e.target.value); mets(i, v > 0 ? v : null); dessineBarre(vue()[0]); if (e.target.hasAttribute('aria-invalid')) { e.target.removeAttribute('aria-invalid'); document.getElementById('ep-' + i)?.remove(); } });
+document.addEventListener('input', e => { const i = e.target.dataset?.iv; if (!i) return; compte[i] = num(e.target.value); majInv(i); });
 document.addEventListener('change', e => { if (e.target.name === 'taille') Commun.taille(e.target.value); });
 addEventListener('hashchange', () => { if (dlg.open) ferme(); dessine(); });
 history.scrollRestoration = 'manual';

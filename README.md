@@ -12,7 +12,7 @@ Elle tourne sur l’offre gratuite de Cloudflare : aucun ordinateur à laisser a
 2. Cloudflare crée une copie du dépôt : lui donner un nom libre, par exemple `stock-en-ligne`.
 3. Choisir un code long pour `CODE_INSTALLATION` : il empêche un inconnu de créer le compte administrateur avant vous.
 4. Lancer la mise en ligne, puis ouvrir l’adresse qui finit par `workers.dev`.
-5. Créer le compte administrateur avec ce code. S’il y a une sauvegarde, la charger dès le premier écran, puis ajouter les personnes dans **Équipe**, « Comptes et autorisations », et leur envoyer le « Lien pour l’équipe ».
+5. Créer le compte administrateur avec ce code. S’il y a une sauvegarde, la charger dès le premier écran, puis ajouter les personnes dans **Équipe**, « Comptes », et leur envoyer le « Lien pour l’équipe ».
 
 Sur téléphone, « Ajouter à l’écran d’accueil » donne à l’application son icône.
 
@@ -30,12 +30,9 @@ Les adresses actuelles, comme `TR2-D6`, restent valables. L’écran **Adresses*
 
 ## Droits
 
-Tout le monde peut chercher un article et faire des sorties, avec un panier. Un administrateur accorde le reste personne par personne, dans **Équipe**, « Comptes et autorisations » :
+Un **utilisateur** cherche un article et fait des sorties, avec un panier. Un **administrateur** fait aussi les entrées, l’inventaire, les commandes, les articles et les adresses.
 
-- faire des entrées ;
-- corriger le stock (inventaire, annulation du mouvement d’un autre) ;
-- gérer les commandes ;
-- modifier les articles et les fournisseurs.
+Dans **Inventaire**, on cherche une adresse et on écrit la quantité vue au rayon : l’application calcule l’écart. On peut aussi y changer l’adresse d’un article.
 
 Un administrateur a tous les droits, plus les comptes, les réglages et les sauvegardes. Le serveur vérifie chaque droit, fixe lui-même l’auteur et l’heure, et refuse une sortie supérieure au stock, sauf si la personne confirme qu’il en restait au rayon.
 
