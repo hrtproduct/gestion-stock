@@ -12,4 +12,7 @@ let m=[{id:'1',t:'E',i:'a',q:50,d:now-9,r:'initial'},{id:'2',t:'E',i:'a',q:50,d:
 k=calcule({items:it({}),fours:four,cdes:cd,mvts:m,conf:{}},now);assert.equal(k.R.a.stock,100);assert.equal(k.R.a.pmp,15);assert.equal(k.R.a.encours,50);assert.equal(k.O.o.st,'partielle');
 // casse exclue de la demande, manuel
 k=calcule({items:it({mode:'manuel',ss:5,mini:10,maxi:40}),fours:{},cdes:{},mvts:[{id:'1',t:'E',i:'a',q:20,d:now-40*JOUR},{id:'2',t:'S',i:'a',q:-12,d:now-JOUR,r:'perte'}],conf:{}},now);assert.equal(k.R.a.d,0);assert.equal(k.R.a.acmd,32);
+// alerte : besoin de 4 par jour, délai 4 jours, conditionnement par 25
+{ const {alerte}=require('../public/calc.js'),L=[{id:'e',t:'E',i:'a',q:200,d:now-40*JOUR,r:'initial'}];for(let j=39;j>0;j--)L.push({id:'s'+j,t:'S',i:'a',q:-4,d:now-j*JOUR,r:'conso'});const go=(q,cdes={})=>calcule({items:it({lot:25}),fours:four,cdes,mvts:[...L,{id:'z',t:'I',i:'a',q,d:now-1000}],conf:{}},now).R.a;
+const bas=go(-24),haut=go(100),zero=go(-44),cde=go(-24,{o:{statut:'envoyee',lignes:{a:{q:300,p:1}}}});assert.equal(bas.stock,20);assert.equal(alerte(bas),'bientot');assert.equal(bas.acmd%25,0);assert.equal(alerte(haut),null);assert.equal(alerte(zero),'rupture');assert.equal(cde.acmd,0); }
 console.log('calculs ok');

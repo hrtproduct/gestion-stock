@@ -20,13 +20,20 @@ Si une limite quotidienne de l’offre gratuite est dépassée, l’application 
 
 ## Droits
 
-| | Utilisateur | Administrateur |
-|---|---|---|
-| Entrées, sorties, inventaires, commandes | oui | oui |
-| Articles, fournisseurs, import, réglages | non | oui |
-| Comptes et sauvegardes | non | oui |
+Tout le monde peut chercher un article et faire des sorties, avec un panier. Un administrateur accorde le reste personne par personne, dans **Comptes** :
 
-Le serveur fixe lui-même l’auteur et l’heure de chaque mouvement, et refuse une sortie supérieure au stock. Un mouvement s’annule, il ne s’efface pas.
+- faire des entrées ;
+- corriger le stock (inventaire, annulation du mouvement d’un autre) ;
+- gérer les commandes ;
+- modifier les articles et les fournisseurs.
+
+Un administrateur a tous les droits, plus les comptes, les réglages et les sauvegardes. Le serveur vérifie chaque droit, fixe lui-même l’auteur et l’heure, et refuse une sortie supérieure au stock.
+
+## Alertes
+
+Le seuil se calcule d’après les sorties, le délai du fournisseur et le conditionnement, après 7 jours de suivi. Les articles concernés apparaissent sous « Bientôt en rupture » et « Rupture ».
+
+Pour les recevoir par e-mail : créer un compte gratuit [Brevo](https://www.brevo.com/fr/), y valider l’adresse d’expédition, créer une clé API, puis la saisir dans **Réglages**, « Régler les e-mails d’alerte ». Si Brevo refuse l’adresse IP, désactiver le blocage dans Sécurité, « IP autorisées ». Les messages sont groupés, au plus un toutes les dix minutes.
 
 ## Données
 

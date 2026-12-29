@@ -1,6 +1,7 @@
 process.exitCode = 1; // remis à 0 seulement quand tout est passé
 const assert = require('assert');
-(async () => { const S = await require('./lance')(8131);
+(async () => { const lettres = [], faux = require('http').createServer((q, r) => { let b = ''; q.on('data', x => b += x); q.on('end', () => { const ok = q.headers['api-key'] === 'cle-bonne'; if (ok) lettres.push(JSON.parse(b)); r.writeHead(ok ? 201 : 401, { 'content-type': 'application/json' }); r.end(ok ? '{"messageId":"1"}' : '{"message":"Key not found"}'); }); }).listen(8141);
+  const S = await require('./lance')(8131, ['BREVO_URL:http://127.0.0.1:8141/', 'DELAI_ALERTE:700']);
   const qui = () => { let c = ''; return async (u, b, h = {}) => { const r = await fetch(S.url + '/api/' + u, { method: b ? 'POST' : 'GET', headers: { cookie: c, ...(b ? { 'content-type': 'application/json' } : {}), ...h }, body: b && JSON.stringify(b) }); const s = r.headers.get('set-cookie'); if (s) c = s.split(';')[0]; return { s: r.status, o: await r.json() }; }; };
   const A = qui(), B = qui(), X = qui();
   try {
@@ -13,7 +14,7 @@ const assert = require('assert');
     assert.equal((await B('motdepasse', { ancien: 'provisoire1', mdp: 'nouveau-mdp' })).s, 200); assert.equal((await B('tout')).s, 200);
     // droits
     const art = { op: 'merge', c: 'articles', id: 'lot1', v: { m: { a: { nom: 'Vanne' } } } };
-    assert.equal((await B('ecrire', art)).s, 403); assert.equal((await A('ecrire', art)).s, 200); for (const u of ['comptes', 'sauvegarde']) assert.equal((await B(u)).s, 403);
+    assert.equal((await B('ecrire', art)).s, 403); assert.equal((await A('ecrire', art)).s, 200); for (const u of ['comptes', 'sauvegarde', 'alertes']) assert.equal((await B(u)).s, 403);
     const mv = m => ({ op: 'merge', c: 'journal', id: 'j', v: { m } });
     assert.equal((await A('ecrire', mv({ e1: { t: 'E', i: 'a', q: 10, r: 'initial' } }))).s, 200);
     // auteur et heure imposés
@@ -22,7 +23,11 @@ const assert = require('assert');
     await B('ecrire', mv({ s1: { t: 'S', i: 'a', q: -1, r: 'conso' } })); assert.equal((await A('tout')).o.journal.j.data.m.s1.q, -4);
     // deux sorties simultanées de 4 sur un stock de 6 : une seule passe
     const z = await Promise.all([A('ecrire', mv({ p1: { t: 'S', i: 'a', q: -4, r: 'conso' } })), B('ecrire', mv({ p2: { t: 'S', i: 'a', q: -4, r: 'conso' } }))]); assert.deepEqual(z.map(x => x.s).sort(), [200, 409]);
-    for (const m of [{ t: 'S', i: 'a', q: 5, r: 'conso' }, { t: 'E', i: 'a', q: -5, r: 'achat' }, { t: 'E', i: 'a', q: 1, r: 'zero' }, { t: 'Z', i: 'a', q: 1 }]) assert.equal((await B('ecrire', mv({ ['k' + Math.random()]: m }))).s, 400);
+    for (const m of [{ t: 'S', i: 'a', q: 5, r: 'conso' }, { t: 'E', i: 'a', q: -5, r: 'achat' }, { t: 'E', i: 'a', q: 1, r: 'zero' }, { t: 'Z', i: 'a', q: 1 }]) assert([400, 403].includes((await B('ecrire', mv({ ['k' + Math.random()]: m }))).s));
+    // sans autorisation : ni entrée, ni inventaire, ni commande, ni annulation du mouvement d’un autre
+    const refus = [mv({ z1: { t: 'E', i: 'a', q: 1, r: 'achat' } }), mv({ z2: { t: 'I', i: 'a', n: 3 } }), mv({ z3: { t: 'X', i: 'a', a: 'e1' } }), mv({ z4: { t: 'E', i: 'a', q: 1, r: 'reception' } }), { op: 'set', c: 'commandes', id: 'c1', v: { statut: 'brouillon', lignes: {} } }];
+    for (const x of refus) assert.equal((await B('ecrire', x)).s, 403); assert.equal((await A('compte', { id: b.id, droits: ['tout'] })).s, 400); assert.equal((await B('compte', { id: b.id, admin: true })).s, 403);
+    await A('compte', { id: b.id, droits: ['inventaire'] }); assert.equal((await B('ecrire', refus[0])).s, 403);
     const inv = (await B('ecrire', mv({ i1: { t: 'I', i: 'a', n: 7, q: 999 } }))).o; assert.equal(inv.data.m.i1.q, 5);
     assert.equal((await B('ecrire', { ...art, c: 'connexions' })).s, 400); assert.equal((await B('ecrire', mv({}), { origin: 'http://ailleurs.example' })).s, 403);
     assert.equal((await fetch(S.url + '/src/serveur.js')).status, 404); assert.equal((await fetch(S.url + '/%2e%2e/.dev.vars')).status, 404);
@@ -30,8 +35,16 @@ const assert = require('assert');
     assert.equal((await A('flux', undefined, { origin: 'http://ailleurs.example' })).s, 403);
     // la base survit à un redémarrage, la session aussi
     await S.redemarre(); assert.equal(Object.keys((await B('tout')).o.journal.j.data.m).length, 4);
+    // alertes : clé jamais renvoyée, refus expliqué, message groupé, pas de répétition
+    const al = { mails: ['x@exemple.fr'], expediteur: 'moi@exemple.fr', actif: false }; assert.equal((await A('alertes', { ...al, mails: ['pas-une-adresse'] })).s, 400); assert.equal((await A('alertes', { ...al, actif: true })).s, 400);
+    await A('alertes', { ...al, cle: 'cle-fausse' }); const mauvais = await A('alertes/essai', {}); assert.equal(mauvais.s, 502); assert(/Key not found/.test(mauvais.o.message)); const rg = (await A('alertes', { ...al, cle: 'cle-bonne' })).o; assert(rg.cleEnregistree && !JSON.stringify(rg).includes('cle-bonne')); assert.equal((await A('alertes/essai', {})).s, 200); assert.equal(lettres[0].to[0].email, 'x@exemple.fr'); assert(!JSON.stringify((await A('sauvegarde')).o).includes('cle-bonne'));
+    // article vidé → un e-mail de rupture, puis plus rien tant que rien ne change ; de nouveau après réapprovisionnement
+    const att = ms => new Promise(r => setTimeout(r, ms)), stock = async () => Object.values((await A('tout')).o.journal.j.data.m).reduce((x, m) => x + m.q, 0); lettres.length = 0;
+    await A('ecrire', mv({ v1: { t: 'S', i: 'a', q: -(await stock()), r: 'conso' } })); await A('alertes', { ...al, actif: true }); await att(1500); assert.equal(lettres.length, 1); assert(/Vanne en rupture/.test(lettres[0].subject) && /Reste 0/.test(lettres[0].textContent));
+    await A('ecrire', { ...art, v: { m: { a: { lieu: 'B1' } } } }); await att(1500); assert.equal(lettres.length, 1);
+    await A('ecrire', mv({ v2: { t: 'E', i: 'a', q: 9, r: 'achat' } })); await att(1500); assert.equal(lettres.length, 1); await A('ecrire', mv({ v3: { t: 'S', i: 'a', q: -9, r: 'conso' } })); await att(1500); assert.equal(lettres.length, 2);
     // sauvegarde puis accès coupé
     assert.equal((await A('sauvegarde')).o.format, 'gestion-stock-1'); await A('compte', { id: b.id, actif: false }); assert.equal((await B('tout')).s, 401); assert.equal((await B('entrer', { identifiant: 'bo', mdp: 'nouveau-mdp' })).s, 401);
     const raf = await Promise.all(Array.from({ length: 12 }, () => X('entrer', { identifiant: 'ad', mdp: 'non' }))); assert.equal(raf.filter(x => x.s === 401).length, 6); assert.equal((await X('entrer', { identifiant: 'ad', mdp: 'motdepasse1' })).s, 429);
     assert(!/Erreur|\[ERROR\]/i.test(S.journal()), S.journal()); console.log('serveur ok'); process.exitCode = 0;
-  } finally { await S.fin(); } })().catch(e => { console.error(e); process.exit(1); });
+  } finally { faux.close(); await S.fin(); } })().catch(e => { console.error(e); process.exit(1); });

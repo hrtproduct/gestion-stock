@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { DurableObject } from 'cloudflare:workers';
+import Calc from '../public/calc.js';
 const scrypt = promisify(crypto.scrypt);
 
 export default {
@@ -13,6 +14,7 @@ export default {
 export class Stock extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.n = noyau(ctx, env); }
   fetch(req) { return this.n.traite(req); }
+  alarm() { return this.n.alerte(); }
   webSocketMessage() {}
   webSocketClose(ws) { try { ws.close(); } catch {} this.n.presence(ws); }
   webSocketError(ws) { this.n.presence(ws); }
@@ -21,9 +23,11 @@ export class Stock extends DurableObject {
 function noyau(ctx, env) {
 const sql = ctx.storage.sql, bd = { prepare: q => ({ all: (...a) => sql.exec(q, ...a).toArray(), get: (...a) => sql.exec(q, ...a).toArray()[0], run: (...a) => { sql.exec(q, ...a); } }) };
 sql.exec(`CREATE TABLE IF NOT EXISTS docs(c TEXT, id TEXT, v INTEGER, data TEXT, PRIMARY KEY(c,id));
-CREATE TABLE IF NOT EXISTS comptes(id TEXT PRIMARY KEY, identifiant TEXT UNIQUE, nom TEXT, admin INTEGER, actif INTEGER, provisoire INTEGER, sel TEXT, hash TEXT);
+CREATE TABLE IF NOT EXISTS comptes(id TEXT PRIMARY KEY, identifiant TEXT UNIQUE, nom TEXT, admin INTEGER, actif INTEGER, provisoire INTEGER, droits TEXT, sel TEXT, hash TEXT);
 CREATE TABLE IF NOT EXISTS sessions(jeton TEXT PRIMARY KEY, compte TEXT, expire INTEGER);
-CREATE TABLE IF NOT EXISTS essais(k TEXT PRIMARY KEY, n INTEGER, t INTEGER);`);
+CREATE TABLE IF NOT EXISTS essais(k TEXT PRIMARY KEY, n INTEGER, t INTEGER);
+CREATE TABLE IF NOT EXISTS prive(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS signales(i TEXT PRIMARY KEY, etat TEXT);`);
 
 /* ---------- Documents : en mémoire, écrits aussitôt dans la base ---------- */
 const COLL = ['articles', 'fournisseurs', 'commandes', 'journal', 'connexions', 'reglages'];
@@ -40,18 +44,23 @@ const empreinte = j => crypto.createHash('sha256').update(j).digest('hex');
 const nbComptes = () => bd.prepare('SELECT count(*) n FROM comptes').get().n;
 const compte = id => bd.prepare('SELECT * FROM comptes WHERE id=?').get(id);
 const utilisateurs = () => { const o = { navision: { nom: 'Reprise Navision', systeme: true } }; for (const r of bd.prepare('SELECT id,nom,actif FROM comptes').all()) o[r.id] = { nom: r.nom, inactif: !r.actif }; return o; };
-const vueCompte = r => ({ id: r.id, identifiant: r.identifiant, nom: r.nom, admin: !!r.admin, actif: !!r.actif, provisoire: !!r.provisoire });
+// Tout le monde peut sortir du stock. Le reste s’accorde personne par personne ; un administrateur a tout.
+const DROITS = ['entree', 'inventaire', 'commande', 'article'], droitsDe = r => r.admin ? DROITS : JSON.parse(r.droits || '[]');
+const droitsValides = l => { verif(Array.isArray(l) && l.every(x => DROITS.includes(x)), 'Autorisation inconnue.'); return JSON.stringify([...new Set(l)]); };
+const peut = (u, d) => verif(droitsDe(u).includes(d), 'Vous n’avez pas cette autorisation. Demandez à un administrateur.', 'droit', 403);
+const vueCompte = r => ({ id: r.id, identifiant: r.identifiant, nom: r.nom, droits: droitsDe(r), admin: !!r.admin, actif: !!r.actif, provisoire: !!r.provisoire });
 const code = (env.CODE_INSTALLATION || '').trim().toLowerCase();
 class Refus extends Error { constructor(code, message, http = 400) { super(message); this.code = code; this.http = http; } }
 const verif = (ok, m, code = 'refus', h = 400) => { if (!ok) throw new Refus(code, m, h); };
 const texte = (x, max, m) => { verif(typeof x === 'string' && x.trim() && x.trim().length <= max, m); return x.trim(); };
 const mdpValide = x => { verif(typeof x === 'string' && x.length >= 8 && x.length <= 200, 'Le mot de passe doit faire au moins 8 caractères.'); return x; };
-async function creeCompte({ identifiant, nom, mdp, admin, provisoire }, premier) {
+async function creeCompte({ identifiant, nom, mdp, admin, provisoire, droits = [] }, premier) {
+  droits = droitsValides(droits);
   identifiant = texte(identifiant, 40, 'Indiquez un identifiant.').toLowerCase(); verif(/^[a-z0-9._-]+$/.test(identifiant), 'Identifiant : lettres sans accent, chiffres, point ou tiret, sans espace.');
   nom = texte(nom, 60, 'Indiquez un nom.'); mdpValide(mdp); const sel = crypto.randomBytes(16).toString('hex'), hash = await hache(mdp, sel), id = 'c' + crypto.randomBytes(8).toString('hex');
   verif(!premier || !nbComptes(), 'L’application est déjà installée.');
   verif(!bd.prepare('SELECT 1 FROM comptes WHERE identifiant=? OR lower(nom)=lower(?)').get(identifiant, nom), 'Cet identifiant ou ce nom est déjà pris.');
-  bd.prepare('INSERT INTO comptes VALUES(?,?,?,?,1,?,?,?)').run(id, identifiant, nom, admin ? 1 : 0, provisoire ? 1 : 0, sel, hash); diffuse({ c: 'utilisateurs', tout: utilisateurs() }); return compte(id);
+  bd.prepare('INSERT INTO comptes VALUES(?,?,?,?,1,?,?,?,?)').run(id, identifiant, nom, admin ? 1 : 0, provisoire ? 1 : 0, droits, sel, hash); diffuse({ c: 'utilisateurs', tout: utilisateurs() }); return compte(id);
 }
 const DUREE = 30 * 864e5;
 function ouvreSession(req, res, id) {
@@ -74,6 +83,8 @@ const ouverts = sauf => ctx.getWebSockets().filter(w => w !== sauf && w.readySta
 function diffuse(m, sauf) { const t = JSON.stringify(m); for (const w of ouverts(sauf)) try { w.send(t); } catch {} }
 const presence = sauf => diffuse({ presence: [...new Set(ouverts(sauf).map(w => w.deserializeAttachment().u))] }, sauf);
 
+const recharge = id => { for (const w of ctx.getWebSockets(id)) try { w.send('{"recharge":true}'); } catch {} };
+
 /* ---------- Règles d’écriture : le serveur décide de l’auteur, de l’heure et du stock ---------- */
 const ID = /^[\w.-]{1,80}$/, MOTIFS = { S: ['conso', 'resa', 'perte', 'retourf'], E: ['achat', 'retour', 'initial', 'reception'], ADMIN: ['import', 'zero', 'initial'] };
 const arr = x => Math.round(x * 1000) / 1000, nombre = x => typeof x === 'number' && isFinite(x) && Math.abs(x) <= 1e9;
@@ -86,10 +97,11 @@ function ecrisJournal(doc, v, u) {
   for (const [id, m] of L) {
     verif(ID.test(id) && objet(m) && typeof m.i === 'string' && ID.test(m.i), 'Mouvement incomplet.'); if (tous.has(id)) continue; // déjà reçu : nouvel envoi du même mouvement
     const o = { t: m.t, i: m.i, u: u.id, d: Date.now() }, s = stock[m.i] || 0;
-    if (m.t === 'X') { const v = tous.get(m.a); verif(v && v.t !== 'X' && v.i === m.i, 'Mouvement à annuler introuvable.'); if (annules.has(m.a)) continue; o.a = m.a; o.q = 0; }
-    else if (m.t === 'I') { verif(nombre(m.n) && m.n >= 0, 'Quantité comptée non valable.'); o.n = arr(m.n); o.q = arr(m.n - s); o.r = 'compte'; }
+    if (m.t === 'X') { const v = tous.get(m.a); verif(v && v.t !== 'X' && v.i === m.i, 'Mouvement à annuler introuvable.'); if (v.u !== u.id) peut(u, 'inventaire'); if (annules.has(m.a)) continue; o.a = m.a; o.q = 0; }
+    else if (m.t === 'I') { peut(u, 'inventaire'); verif(nombre(m.n) && m.n >= 0, 'Quantité comptée non valable.'); o.n = arr(m.n); o.q = arr(m.n - s); o.r = 'compte'; }
     else {
       const adm = MOTIFS.ADMIN.includes(m.r) && u.admin; verif((m.t === 'S' || m.t === 'E') && (adm || MOTIFS[m.t].includes(m.r)), 'Motif de mouvement non autorisé.');
+      if (m.r === 'reception') verif(droitsDe(u).some(x => x === 'entree' || x === 'commande'), 'Vous n’avez pas cette autorisation. Demandez à un administrateur.', 'droit', 403); else if (m.r === 'initial') peut(u, 'article'); else if (m.t === 'E' || m.r === 'perte' || m.r === 'retourf') peut(u, 'entree');
       verif(nombre(m.q) && (m.t === 'S' ? m.q < 0 : m.q > 0), 'Quantité non valable.'); o.q = arr(m.q); o.r = m.r;
       if (m.t === 'S') verif(-o.q <= s || m.r === 'import', `Il n’en reste que ${String(s).replace('.', ',')} en stock : quelqu’un vient peut-être d’en prendre.`, 'stock', 409);
       if (nombre(m.p) && m.p >= 0) o.p = m.p; if (m.o !== undefined) { verif(M.commandes.has(m.o), 'Commande introuvable.'); o.o = m.o; }
@@ -103,8 +115,8 @@ function ecris({ op, c, id, v }, u) {
   verif(['set', 'merge'].includes(op) && M[c] && c !== 'connexions' && typeof id === 'string' && ID.test(id) && objet(v), 'Écriture non valable.');
   if (c === 'journal') return ecrisJournal(id, v, u);
   const old = M[c].get(id)?.data; let n = op === 'set' ? v : fusion(old || {}, v);
-  if (c === 'commandes') { verif(STATUTS.includes(n.statut) && objet(n.lignes) && Object.entries(n.lignes).every(([i, l]) => ID.test(i) && objet(l) && nombre(l.q) && l.q >= 0), 'Commande non valable.'); n = { ...n, u: old?.u || u.id, d: old?.d || Date.now() }; if (n.statut === 'envoyee' && !old?.envu) Object.assign(n, { envu: u.id, envoi: Date.now() }); }
-  else verif(u.admin, 'Réservé aux administrateurs.', 'droit', 403);
+  if (c === 'commandes') { peut(u, 'commande'); verif(STATUTS.includes(n.statut) && objet(n.lignes) && Object.entries(n.lignes).every(([i, l]) => ID.test(i) && objet(l) && nombre(l.q) && l.q >= 0), 'Commande non valable.'); n = { ...n, u: old?.u || u.id, d: old?.d || Date.now() }; if (n.statut === 'envoyee' && !old?.envu) Object.assign(n, { envu: u.id, envoi: Date.now() }); }
+  else if (c === 'reglages') verif(u.admin, 'Réservé aux administrateurs.', 'droit', 403); else peut(u, 'article');
   verif(JSON.stringify(n).length < 1e6, 'Document trop volumineux.'); return range(c, id, n);
 }
 function restaure(s) {
@@ -112,6 +124,38 @@ function restaure(s) {
   const L = []; for (const c of ['articles', 'fournisseurs', 'commandes', 'journal', 'reglages']) for (const [id, d] of Object.entries(s.docs[c] || {})) { verif(ID.test(id) && objet(d) && (!['articles', 'journal'].includes(c) || objet(d.m)), 'Sauvegarde abîmée : rien n’a été chargé.'); L.push([c, id, d]); }
   ctx.storage.transactionSync(() => { for (const [c, id, d] of L) insDoc.run(c, id, 1, JSON.stringify(d)); });
   for (const [c, id, d] of L) M[c].set(id, { v: 1, data: d }); diffuse({ recharge: true });
+}
+
+/* ---------- Alertes par e-mail : un seul message groupé, dix minutes après le premier mouvement ---------- */
+const lisPrive = k => { const r = bd.prepare('SELECT v FROM prive WHERE k=?').get(k); return r && JSON.parse(r.v); };
+const ecrisPrive = (k, v) => bd.prepare('INSERT INTO prive VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, JSON.stringify(v));
+const MAIL = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/, reglageMail = () => ({ mails: [], expediteur: '', cle: '', actif: false, ...lisPrive('mail') });
+const vueMail = () => { const { cle, ...x } = reglageMail(); return { ...x, cleEnregistree: !!cle, dernier: lisPrive('dernier') || null }; };
+const DELAI = Number(env.DELAI_ALERTE) || 10 * 60e3;
+async function programme(ms = DELAI) { if (reglageMail().actif && await ctx.storage.getAlarm() === null) await ctx.storage.setAlarm(Date.now() + ms); }
+async function envoieMail(R, subject, textContent) {
+  verif(R.cle && R.expediteur && R.mails.length, 'Indiquez la clé Brevo, l’adresse d’expédition et au moins un destinataire.'); let r;
+  try { r = await fetch(env.BREVO_URL || 'https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': R.cle, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ sender: { name: 'Gestion de stock', email: R.expediteur }, to: R.mails.map(email => ({ email })), subject, textContent }), signal: AbortSignal.timeout(15e3) }); }
+  catch { throw new Refus('mail', 'Brevo ne répond pas. L’e-mail n’est pas parti.', 502); }
+  if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Refus('mail', `Brevo a refusé l’e-mail (${r.status}) : ${String(d.message || 'raison inconnue').slice(0, 200)}`, 502); }
+}
+function aSignaler() {
+  const o = Object.assign({}, ...[...M.articles.values()].map(d => d.data.m)), tous = f => Object.fromEntries([...M[f]].map(([k, d]) => [k, d.data])), mvts = [...mouvements()].map(([id, m]) => ({ ...m, id }));
+  const K = Calc.calcule({ items: o, fours: tous('fournisseurs'), cdes: tous('commandes'), mvts, conf: M.reglages.get('general')?.data });
+  return Object.values(K.R).filter(r => !o[r.id].archive).map(r => ({ r, a: o[r.id], etat: Calc.alerte(r) })).filter(x => x.etat);
+}
+async function alerte() {
+  const R = reglageMail(); if (!R.actif) return; const L = aSignaler(), deja = Object.fromEntries(bd.prepare('SELECT * FROM signales').all().map(x => [x.i, x.etat]));
+  const neufs = L.filter(x => deja[x.r.id] !== x.etat && !(x.etat === 'bientot' && deja[x.r.id])).sort((a, b) => (a.etat === 'bientot') - (b.etat === 'bientot') || a.a.nom.localeCompare(b.a.nom, 'fr'));
+  const n = x => String(x).replace('.', ','), ligne = x => `- ${x.a.nom}\n  N° ${x.a.ref || 'non indiqué'}, adresse ${x.a.lieu || 'non indiquée'}. Reste ${n(x.r.stock)}.${x.r.acmd ? ` À commander : ${n(x.r.acmd)}.` : ''}`;
+  if (neufs.length) {
+    const z = neufs.filter(x => x.etat === 'rupture'), b = neufs.filter(x => x.etat === 'bientot'), bloc = (t, l) => l.length ? `${t}\n\n${l.slice(0, 100).map(ligne).join('\n')}${l.length > 100 ? `\nEt ${l.length - 100} autres dans l’application.` : ''}\n\n` : '';
+    try { await envoieMail(R, neufs.length === 1 ? `Stock : ${neufs[0].a.nom} ${z.length ? 'en rupture' : 'bientôt en rupture'}`.slice(0, 150) : `Stock : ${neufs.length} articles à surveiller`, `Bonjour,\n\n${bloc('En rupture', z)}${bloc('Bientôt en rupture', b)}Message automatique de l’application Gestion de stock.`); }
+    catch (e) { const k = (lisPrive('dernier')?.echecs || 0) + 1; ecrisPrive('dernier', { d: Date.now(), erreur: e.message, echecs: k }); if (k < 6) await ctx.storage.setAlarm(Date.now() + 60 * 60e3); return; }
+    ecrisPrive('dernier', { d: Date.now(), n: neufs.length });
+  }
+  // Un article remonté au-dessus du seuil est oublié : il sera signalé de nouveau la prochaine fois.
+  ctx.storage.transactionSync(() => { bd.prepare('DELETE FROM signales').run(); for (const x of L) bd.prepare('INSERT INTO signales VALUES(?,?)').run(x.r.id, x.etat); });
 }
 
 /* ---------- Requêtes ---------- */
@@ -141,7 +185,7 @@ const PRIVE = {
 };
 const TRAVAIL = {
   'GET /api/tout': () => tout(),
-  'POST /api/ecrire': async (req, res, u) => ecris(await corps(req), u)
+  'POST /api/ecrire': async (req, res, u) => { const x = ecris(await corps(req), u); await programme(); return x; }
 };
 const ADMIN = {
   'GET /api/comptes': () => bd.prepare('SELECT * FROM comptes ORDER BY nom').all().map(vueCompte),
@@ -150,9 +194,18 @@ const ADMIN = {
     const b = await corps(req), r = compte(String(b.id)); verif(r, 'Compte introuvable.'); verif(r.id !== u.id, 'Vous ne pouvez pas modifier votre propre compte ici.');
     if (b.mdp !== undefined) { mdpValide(b.mdp); const sel = crypto.randomBytes(16).toString('hex'); bd.prepare('UPDATE comptes SET sel=?,hash=?,provisoire=1 WHERE id=?').run(sel, await hache(b.mdp, sel), r.id); deconnecte(r.id); }
     if (typeof b.actif === 'boolean') { bd.prepare('UPDATE comptes SET actif=? WHERE id=?').run(b.actif ? 1 : 0, r.id); if (!b.actif) deconnecte(r.id); }
-    if (typeof b.admin === 'boolean') { bd.prepare('UPDATE comptes SET admin=? WHERE id=?').run(b.admin ? 1 : 0, r.id); deconnecte(r.id); }
+    if (typeof b.admin === 'boolean') { bd.prepare('UPDATE comptes SET admin=? WHERE id=?').run(b.admin ? 1 : 0, r.id); recharge(r.id); }
+    if (b.droits !== undefined) { bd.prepare('UPDATE comptes SET droits=? WHERE id=?').run(droitsValides(b.droits), r.id); recharge(r.id); }
     diffuse({ c: 'utilisateurs', tout: utilisateurs() }); return vueCompte(compte(r.id));
   },
+  'GET /api/alertes': () => vueMail(),
+  async 'POST /api/alertes'(req) {
+    const b = await corps(req), R = reglageMail(), mails = [...new Set((Array.isArray(b.mails) ? b.mails : []).map(x => String(x).trim().toLowerCase()).filter(Boolean))];
+    verif(mails.length <= 20 && mails.every(x => x.length < 200 && MAIL.test(x)), 'Une adresse e-mail n’est pas valable. Écrivez-en une par ligne, 20 au plus.'); const expediteur = String(b.expediteur || '').trim(); verif(!expediteur || MAIL.test(expediteur), 'L’adresse d’expédition n’est pas valable.');
+    const cle = String(b.cle || '').trim().slice(0, 300) || R.cle, actif = !!b.actif; verif(!actif || (cle && expediteur && mails.length), 'Pour activer les e-mails, il faut la clé Brevo, l’adresse d’expédition et au moins un destinataire.');
+    ecrisPrive('mail', { mails, expediteur, cle, actif }); if (actif) { ecrisPrive('dernier', null); await ctx.storage.setAlarm(Date.now() + Math.min(DELAI, 60e3)); } else await ctx.storage.deleteAlarm(); return vueMail();
+  },
+  async 'POST /api/alertes/essai'(req, res, u) { freine('essai', 10); rate('essai'); await envoieMail(reglageMail(), 'Stock : e-mail d’essai', `Bonjour,\n\nLes alertes de stock arriveront à cette adresse.\n\nEssai lancé par ${u.nom}.`); return {}; },
   'GET /api/sauvegarde'(req, res) { res.setHeader('Content-Disposition', `attachment; filename="sauvegarde-stock-${new Date().toISOString().slice(0, 10)}.json"`); return { format: 'gestion-stock-1', date: new Date().toISOString(), docs: Object.fromEntries(COLL.map(c => [c, Object.fromEntries([...M[c]].map(([i, d]) => [i, d.data]))])) }; },
   async 'POST /api/restaurer'(req) { restaure(await corps(req, 20e6)); return {}; }
 };
@@ -175,5 +228,5 @@ async function traite(brut) {
     verif(ADMIN[cle], 'Adresse inconnue.', 'refus', 404); verif(u.admin, 'Réservé aux administrateurs.', 'droit', 403); return repond(await ADMIN[cle](req, res, u));
   } catch (e) { if (!(e instanceof Refus)) console.error(e); return repond({ code: e instanceof Refus ? e.code : 'panne', message: e instanceof Refus ? e.message : 'Erreur du serveur : rien n’a été enregistré.' }, e.http || 500); }
 }
-return { traite, presence };
+return { traite, presence, alerte };
 }

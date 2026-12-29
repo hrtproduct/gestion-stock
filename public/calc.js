@@ -92,6 +92,8 @@
     }
     return { R, O, conf: C, annules, parConso, exact: comptes ? justes / comptes : null, comptes };
   }
-  const api = { calcule, jour, net, Z, CONF, FEN, JOUR };
+  // Ce qui mérite de prévenir quelqu’un : plus rien d’un article qui sert, ou commande à passer d’après la consommation.
+  const alerte = r => r.stock <= 0 && (r.derSortie !== null || r.regle) ? 'rupture' : r.stock > 0 && (r.etat === 'critique' || r.acmd > 0) ? 'bientot' : null;
+  const api = { calcule, alerte, jour, net, Z, CONF, FEN, JOUR };
   root.Calc = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
