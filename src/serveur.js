@@ -48,20 +48,24 @@ const utilisateurs = () => { const o = { navision: { nom: 'Reprise Navision', sy
 const DROITS = ['entree', 'inventaire', 'commande', 'article'], droitsDe = r => r.admin ? DROITS : JSON.parse(r.droits || '[]');
 const droitsValides = l => { verif(Array.isArray(l) && l.every(x => DROITS.includes(x)), 'Autorisation inconnue.'); return JSON.stringify([...new Set(l)]); };
 const peut = (u, d) => verif(droitsDe(u).includes(d), 'Vous n’avez pas cette autorisation. Demandez à un administrateur.', 'droit', 403);
-const vueCompte = r => ({ id: r.id, identifiant: r.identifiant, nom: r.nom, droits: droitsDe(r), admin: !!r.admin, actif: !!r.actif, provisoire: !!r.provisoire });
+const vueCompte = r => ({ id: r.id, mdp: !!r.hash, nom: r.nom, droits: droitsDe(r), admin: !!r.admin, actif: !!r.actif, provisoire: !!r.provisoire });
 const code = (env.CODE_INSTALLATION || '').trim().toLowerCase();
 class Refus extends Error { constructor(code, message, http = 400) { super(message); this.code = code; this.http = http; } }
 const verif = (ok, m, code = 'refus', h = 400) => { if (!ok) throw new Refus(code, m, h); };
 const texte = (x, max, m) => { verif(typeof x === 'string' && x.trim() && x.trim().length <= max, m); return x.trim(); };
 const mdpValide = x => { verif(typeof x === 'string' && x.length >= 8 && x.length <= 200, 'Le mot de passe doit faire au moins 8 caractères.'); return x; };
-async function creeCompte({ identifiant, nom, mdp, admin, provisoire, droits = [] }, premier) {
-  droits = droitsValides(droits);
-  identifiant = texte(identifiant, 40, 'Indiquez un identifiant.').toLowerCase(); verif(/^[a-z0-9._-]+$/.test(identifiant), 'Identifiant : lettres sans accent, chiffres, point ou tiret, sans espace.');
-  nom = texte(nom, 60, 'Indiquez un nom.'); mdpValide(mdp); const sel = crypto.randomBytes(16).toString('hex'), hash = await hache(mdp, sel), id = 'c' + crypto.randomBytes(8).toString('hex');
+// Chacun entre en touchant son nom. Seul un administrateur a un mot de passe : il peut tout changer.
+async function creeCompte({ nom, mdp, admin }, premier) {
+  nom = texte(nom, 60, 'Indiquez un nom.'); if (admin) mdpValide(mdp); const id = 'c' + crypto.randomBytes(8).toString('hex'), sel = admin ? crypto.randomBytes(16).toString('hex') : null, hash = admin ? await hache(mdp, sel) : null;
   verif(!premier || !nbComptes(), 'L’application est déjà installée.');
-  verif(!bd.prepare('SELECT 1 FROM comptes WHERE identifiant=? OR lower(nom)=lower(?)').get(identifiant, nom), 'Cet identifiant ou ce nom est déjà pris.');
-  bd.prepare('INSERT INTO comptes VALUES(?,?,?,?,1,?,?,?,?)').run(id, identifiant, nom, admin ? 1 : 0, provisoire ? 1 : 0, droits, sel, hash); diffuse({ c: 'utilisateurs', tout: utilisateurs() }); return compte(id);
+  verif(!bd.prepare('SELECT nom FROM comptes').all().some(x => x.nom.toLowerCase() === nom.toLowerCase()), 'Ce nom est déjà pris. Ajoutez une initiale.');
+  bd.prepare('INSERT INTO comptes VALUES(?,?,?,?,1,0,?,?,?)').run(id, id, nom, admin ? 1 : 0, '[]', sel, hash); diffuse({ c: 'utilisateurs', tout: utilisateurs() }); return compte(id);
 }
+/* Sans mot de passe, il faut que l’adresse seule ne suffise pas : un téléphone doit avoir ouvert une fois le lien de l’équipe. */
+const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789', neuveCle = () => Array.from({ length: 10 }, () => alphabet[crypto.randomInt(31)]).join('');
+function cleEquipe(neuve) { let k = neuve ? null : lisPrive('equipe'); if (!k) ecrisPrive('equipe', k = neuveCle()); return k; }
+const posteConnu = req => nbComptes() > 0 && /(?:^|;\s*)poste=([\w-]+)/.exec(req.cookie || '')?.[1] === empreinte(cleEquipe());
+const retiens = (req, res) => res.setHeader('Set-Cookie', `poste=${empreinte(cleEquipe())}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${400 * 86400}${req.https ? '; Secure' : ''}`);
 const DUREE = 30 * 864e5;
 function ouvreSession(req, res, id) {
   const j = crypto.randomBytes(32).toString('base64url'), t = Date.now(); bd.prepare('DELETE FROM sessions WHERE expire<?').run(t); bd.prepare('INSERT INTO sessions VALUES(?,?,?)').run(empreinte(j), id, t + DUREE);
@@ -118,6 +122,7 @@ function ecris({ op, c, id, v }, u) {
   if (c === 'journal') return ecrisJournal(id, v, u);
   const old = M[c].get(id)?.data; let n = op === 'set' ? v : fusion(old || {}, v);
   if (c === 'commandes') { peut(u, 'commande'); verif(STATUTS.includes(n.statut) && objet(n.lignes) && Object.entries(n.lignes).every(([i, l]) => ID.test(i) && objet(l) && nombre(l.q) && l.q >= 0), 'Commande non valable.'); n = { ...n, u: old?.u || u.id, d: old?.d || Date.now() }; if (n.statut === 'envoyee' && !old?.envu) Object.assign(n, { envu: u.id, envoi: Date.now() }); }
+  else if (c === 'reglages' && id === 'adresses') { peut(u, 'article'); const L = Object.keys(objet(n.l) ? n.l : {}); verif(objet(n.l) && L.length <= 20000 && L.every(x => /^[A-Z0-9]{1,6}(-[A-Z0-9]{1,6}){3}$/.test(x)), 'Adresse non valable.'); }
   else if (c === 'reglages') verif(u.admin, 'Réservé aux administrateurs.', 'droit', 403); else peut(u, 'article');
   verif(JSON.stringify(n).length < 1e6, 'Document trop volumineux.'); return range(c, id, n);
 }
@@ -170,22 +175,29 @@ async function corps({ req }, max = 2e6) {
 const tout = () => { const o = { utilisateurs: Object.fromEntries(Object.entries(utilisateurs()).map(([k, d]) => [k, { v: 0, data: d }])) }; for (const c of COLL) o[c] = Object.fromEntries(M[c]); return o; };
 
 const API = {
-  'GET /api/etat': (req, res, u) => ({ installe: nbComptes() > 0, moi: u && vueCompte(u) }),
+  'GET /api/etat'(req, res, u) { const poste = posteConnu(req); return { installe: nbComptes() > 0, moi: u && vueCompte(u), poste, noms: poste && !u ? bd.prepare('SELECT * FROM comptes WHERE actif=1').all().map(x => ({ id: x.id, nom: x.nom, mdp: !!x.hash })) : [] }; },
+  async 'POST /api/poste'(req, res) {
+    const b = await corps(req), x = String(b.cle || '').trim().toLowerCase(), k = 'poste|' + req.ip; freine(k, 12); freine('poste', 200); verif(nbComptes(), 'L’application n’est pas encore installée.');
+    // Le code d’installation ouvre aussi : l’administrateur qui a perdu le lien peut toujours revenir.
+    if (x.replace(/[\s-]/g, '') !== cleEquipe() && !(code && x === code)) { rate(k); rate('poste'); throw new Refus('refus', 'Ce code n’est pas le bon. Demandez le lien à l’administrateur.'); } retiens(req, res); return {};
+  },
   async 'POST /api/installer'(req, res) {
     verif(!nbComptes(), 'L’application est déjà installée.'); verif(code, 'Aucun code d’installation n’a été choisi. Ajoutez le secret CODE_INSTALLATION dans les réglages Cloudflare de l’application.'); freine('install', 12);
     const b = await corps(req); if (String(b.code || '').trim().toLowerCase() !== code) { rate('install'); throw new Refus('refus', 'Code d’installation incorrect. C’est celui que vous avez choisi à la mise en ligne.'); }
-    const r = await creeCompte({ ...b, admin: true }, true); ouvreSession(req, res, r.id); return { moi: vueCompte(r) };
+    const r = await creeCompte({ ...b, admin: true }, true); retiens(req, res); ouvreSession(req, res, r.id); return { moi: vueCompte(r) };
   },
   async 'POST /api/entrer'(req, res) {
-    const b = await corps(req), i = String(b.identifiant || '').trim().toLowerCase().slice(0, 60), k = i + '|' + req.ip; freine(k); freine(i, 40); rate(k); rate(i); // compté avant la vérification : une rafale d’essais simultanés ne passe pas
-    const r = bd.prepare('SELECT * FROM comptes WHERE identifiant=?').get(i), h = await hache(String(b.mdp || '').slice(0, 200), r?.sel || 'x');
-    if (!r || !r.actif || !crypto.timingSafeEqual(Buffer.from(h), Buffer.from(r.hash))) throw new Refus('refus', 'Identifiant ou mot de passe incorrect.', 401);
-    oublie(k); oublie(i); ouvreSession(req, res, r.id); return { moi: vueCompte(r) };
+    verif(posteConnu(req), 'Ouvrez d’abord le lien de l’équipe.', 'poste', 403); const b = await corps(req), r = compte(String(b.id)); verif(r?.actif, 'Ce compte n’a plus accès. Demandez à l’administrateur.', 'refus', 401);
+    if (r.hash) {
+      const k = r.id + '|' + req.ip; freine(k); freine(r.id, 40); rate(k); rate(r.id); // compté avant la vérification : une rafale d’essais simultanés ne passe pas
+      const h = await hache(String(b.mdp || '').slice(0, 200), r.sel); if (!crypto.timingSafeEqual(Buffer.from(h), Buffer.from(r.hash))) throw new Refus('refus', 'Mot de passe incorrect.', 401); oublie(k); oublie(r.id);
+    }
+    retiens(req, res); ouvreSession(req, res, r.id); return { moi: vueCompte(r) };
   },
   'POST /api/sortir'(req, res) { const j = jeton(req); if (j) bd.prepare('DELETE FROM sessions WHERE jeton=?').run(empreinte(j)); res.setHeader('Set-Cookie', 'stock=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0'); return {}; }
 };
 const PRIVE = {
-  async 'POST /api/motdepasse'(req, res, u) { freine('mdp' + u.id); const b = await corps(req), h = await hache(String(b.ancien || '').slice(0, 200), u.sel); if (h !== u.hash) { rate('mdp' + u.id); throw new Refus('refus', 'Mot de passe actuel incorrect.'); } mdpValide(b.mdp); verif(b.mdp !== b.ancien, 'Choisissez un mot de passe différent.'); const sel = crypto.randomBytes(16).toString('hex'); bd.prepare('UPDATE comptes SET sel=?,hash=?,provisoire=0 WHERE id=?').run(sel, await hache(b.mdp, sel), u.id); deconnecte(u.id, empreinte(jeton(req))); return {}; }
+  async 'POST /api/motdepasse'(req, res, u) { verif(u.hash, 'Ce compte n’a pas de mot de passe.'); freine('mdp' + u.id); const b = await corps(req), h = await hache(String(b.ancien || '').slice(0, 200), u.sel); if (h !== u.hash) { rate('mdp' + u.id); throw new Refus('refus', 'Mot de passe actuel incorrect.'); } mdpValide(b.mdp); verif(b.mdp !== b.ancien, 'Choisissez un mot de passe différent.'); const sel = crypto.randomBytes(16).toString('hex'); bd.prepare('UPDATE comptes SET sel=?,hash=?,provisoire=0 WHERE id=?').run(sel, await hache(b.mdp, sel), u.id); deconnecte(u.id, empreinte(jeton(req))); return {}; }
 };
 const TRAVAIL = {
   'GET /api/tout': () => tout(),
@@ -193,12 +205,15 @@ const TRAVAIL = {
 };
 const ADMIN = {
   'GET /api/comptes': () => bd.prepare('SELECT * FROM comptes ORDER BY nom').all().map(vueCompte),
-  'POST /api/comptes': async req => { const b = await corps(req); return vueCompte(await creeCompte({ ...b, provisoire: true })); },
+  'POST /api/comptes': async req => { const b = await corps(req); return vueCompte(await creeCompte({ nom: b.nom })); },
+  'GET /api/equipe': () => ({ cle: cleEquipe() }),
+  // Nouveau lien : tous les téléphones doivent l’ouvrir, sauf celui de l’administrateur qui le change.
+  'POST /api/equipe'(req, res, u) { const cle = cleEquipe(true); for (const x of bd.prepare('SELECT id FROM comptes').all()) deconnecte(x.id, x.id === u.id ? empreinte(jeton(req)) : ''); retiens(req, res); return { cle }; },
   async 'POST /api/compte'(req, res, u) {
     const b = await corps(req), r = compte(String(b.id)); verif(r, 'Compte introuvable.'); verif(r.id !== u.id, 'Vous ne pouvez pas modifier votre propre compte ici.');
-    if (b.mdp !== undefined) { mdpValide(b.mdp); const sel = crypto.randomBytes(16).toString('hex'); bd.prepare('UPDATE comptes SET sel=?,hash=?,provisoire=1 WHERE id=?').run(sel, await hache(b.mdp, sel), r.id); deconnecte(r.id); }
+    if (b.mdp !== undefined) { verif(r.admin || b.admin === true, 'Seul un administrateur a un mot de passe.'); mdpValide(b.mdp); const sel = crypto.randomBytes(16).toString('hex'); bd.prepare('UPDATE comptes SET sel=?,hash=?,provisoire=1 WHERE id=?').run(sel, await hache(b.mdp, sel), r.id); deconnecte(r.id); }
     if (typeof b.actif === 'boolean') { bd.prepare('UPDATE comptes SET actif=? WHERE id=?').run(b.actif ? 1 : 0, r.id); if (!b.actif) deconnecte(r.id); }
-    if (typeof b.admin === 'boolean') { bd.prepare('UPDATE comptes SET admin=? WHERE id=?').run(b.admin ? 1 : 0, r.id); recharge(r.id); }
+    if (typeof b.admin === 'boolean') { verif(!b.admin || compte(r.id).hash, 'Un administrateur doit avoir un mot de passe.'); if (!b.admin) bd.prepare('UPDATE comptes SET sel=NULL,hash=NULL,provisoire=0 WHERE id=?').run(r.id); bd.prepare('UPDATE comptes SET admin=? WHERE id=?').run(b.admin ? 1 : 0, r.id); recharge(r.id); }
     if (b.droits !== undefined) { bd.prepare('UPDATE comptes SET droits=? WHERE id=?').run(droitsValides(b.droits), r.id); recharge(r.id); }
     diffuse({ c: 'utilisateurs', tout: utilisateurs() }); return vueCompte(compte(r.id));
   },
@@ -215,7 +230,7 @@ const ADMIN = {
 };
 async function traite(brut) {
   const url = new URL(brut.url), cle = brut.method + ' ' + url.pathname, h = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-  const req = { req: brut, cookie: brut.headers.get('cookie'), ip: brut.headers.get('cf-connecting-ip') || '', https: url.protocol === 'https:' }, res = { setHeader: (k, v) => h.set(k, v) };
+  const req = { req: brut, cookie: brut.headers.get('cookie'), ip: brut.headers.get('cf-connecting-ip') || '', https: url.protocol === 'https:' }, res = { setHeader: (k, v) => k === 'Set-Cookie' ? h.append(k, v) : h.set(k, v) };
   const repond = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: h });
   try {
     const o = brut.headers.get('origin'), ws = cle === 'GET /api/flux';

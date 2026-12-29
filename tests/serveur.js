@@ -2,16 +2,18 @@ process.exitCode = 1; // remis à 0 seulement quand tout est passé
 const assert = require('assert');
 (async () => { const lettres = [], faux = require('http').createServer((q, r) => { let b = ''; q.on('data', x => b += x); q.on('end', () => { const ok = q.headers['api-key'] === 'cle-bonne'; if (ok) lettres.push(JSON.parse(b)); r.writeHead(ok ? 201 : 401, { 'content-type': 'application/json' }); r.end(ok ? '{"messageId":"1"}' : '{"message":"Key not found"}'); }); }).listen(8141);
   const S = await require('./lance')(8131, ['BREVO_URL:http://127.0.0.1:8141/', 'DELAI_ALERTE:700']);
-  const qui = () => { let c = ''; return async (u, b, h = {}) => { const r = await fetch(S.url + '/api/' + u, { method: b ? 'POST' : 'GET', headers: { cookie: c, ...(b ? { 'content-type': 'application/json' } : {}), ...h }, body: b && JSON.stringify(b) }); const s = r.headers.get('set-cookie'); if (s) c = s.split(';')[0]; return { s: r.status, o: await r.json() }; }; };
+  const qui = () => { const pot = {}; return async (u, b, h = {}) => { const r = await fetch(S.url + '/api/' + u, { method: b ? 'POST' : 'GET', headers: { cookie: Object.entries(pot).map(x => x.join('=')).join('; '), ...(b ? { 'content-type': 'application/json' } : {}), ...h }, body: b && JSON.stringify(b) }); for (const s of r.headers.getSetCookie()) { const [k, v] = s.split(';')[0].split('='); pot[k] = v; } return { s: r.status, o: await r.json() }; }; };
   const A = qui(), B = qui(), X = qui();
   try {
     assert.equal((await X('tout')).s, 401);
-    assert.equal((await A('installer', { code: 'faux', nom: 'Ad', identifiant: 'ad', mdp: 'motdepasse1' })).s, 400);
-    assert.equal((await A('installer', { code: S.code, nom: 'Ad', identifiant: 'ad', mdp: 'motdepasse1' })).s, 200);
-    assert.equal((await X('installer', { code: S.code, nom: 'Vol', identifiant: 'vol', mdp: 'motdepasse1' })).s, 400);
-    const b = (await A('comptes', { nom: 'Bo', identifiant: 'bo', mdp: 'provisoire1' })).o;
-    await B('entrer', { identifiant: 'bo', mdp: 'provisoire1' }); assert.equal((await B('tout')).s, 403);
-    assert.equal((await B('motdepasse', { ancien: 'provisoire1', mdp: 'nouveau-mdp' })).s, 200); assert.equal((await B('tout')).s, 200);
+    assert.equal((await A('installer', { code: 'faux', nom: 'Ad', mdp: 'motdepasse1' })).s, 400);
+    assert.equal((await A('installer', { code: S.code, nom: 'Ad', mdp: 'motdepasse1' })).s, 200);
+    assert.equal((await X('installer', { code: S.code, nom: 'Vol', mdp: 'motdepasse1' })).s, 400);
+    // sans le lien de l’équipe : ni noms, ni entrée ; avec, il suffit du nom, sauf pour l’administrateur
+    const b = (await A('comptes', { nom: 'Bo' })).o, ad = (await A('etat')).o.moi.id, lien = (await A('equipe')).o.cle; assert.equal((await A('comptes', { nom: 'bo' })).s, 400); assert.equal(b.mdp, false);
+    const e0 = (await B('etat')).o; assert.deepEqual([e0.poste, e0.noms, e0.moi], [false, [], null]); assert.equal((await B('entrer', { id: b.id })).s, 403); assert.equal((await B('poste', { cle: 'faux' })).s, 400); assert.equal((await B('equipe')).s, 401);
+    assert.equal((await B('poste', { cle: lien })).s, 200); assert.deepEqual((await B('etat')).o.noms.map(x => [x.nom, x.mdp]).sort(), [['Ad', true], ['Bo', false]]); assert.equal((await B('entrer', { id: ad })).s, 401); assert.equal((await B('entrer', { id: b.id })).s, 200); assert.equal((await B('tout')).s, 200); assert.equal((await B('equipe')).s, 403);
+    const C = qui(); await C('poste', { cle: S.code }); assert.equal((await C('etat')).o.poste, true); assert.equal((await A('compte', { id: b.id, admin: true })).s, 400);
     // droits
     const art = { op: 'merge', c: 'articles', id: 'lot1', v: { m: { a: { nom: 'Vanne' } } } };
     assert.equal((await B('ecrire', art)).s, 403); assert.equal((await A('ecrire', art)).s, 200); for (const u of ['comptes', 'sauvegarde', 'alertes']) assert.equal((await B(u)).s, 403);
@@ -27,6 +29,7 @@ const assert = require('assert');
     // sans autorisation : ni entrée, ni inventaire, ni commande, ni annulation du mouvement d’un autre
     const refus = [mv({ z1: { t: 'E', i: 'a', q: 1, r: 'achat' } }), mv({ z2: { t: 'I', i: 'a', n: 3 } }), mv({ z3: { t: 'X', i: 'a', a: 'e1' } }), mv({ z4: { t: 'E', i: 'a', q: 1, r: 'reception' } }), { op: 'set', c: 'commandes', id: 'c1', v: { statut: 'brouillon', lignes: {} } }];
     for (const x of refus) assert.equal((await B('ecrire', x)).s, 403); assert.equal((await A('compte', { id: b.id, droits: ['tout'] })).s, 400); assert.equal((await B('compte', { id: b.id, admin: true })).s, 403);
+    const ad4 = c => ({ op: 'merge', c: 'reglages', id: 'adresses', v: { l: { [c]: 1 } } }); assert.equal((await B('ecrire', ad4('A-01-03-2'))).s, 403); assert.equal((await A('ecrire', ad4('A-01-03-2'))).s, 200); assert.equal((await A('ecrire', ad4('A-01'))).s, 400);
     await A('compte', { id: b.id, droits: ['inventaire'] }); assert.equal((await B('ecrire', refus[0])).s, 403);
     const inv = (await B('ecrire', mv({ i1: { t: 'I', i: 'a', n: 7, q: 999 } }))).o; assert.equal(inv.data.m.i1.q, 5);
     assert.equal((await B('ecrire', { ...art, c: 'connexions' })).s, 400); assert.equal((await B('ecrire', mv({}), { origin: 'http://ailleurs.example' })).s, 403);
@@ -48,7 +51,10 @@ const assert = require('assert');
     const w = (await B('ecrire', tr('w2', -2, { vu: true, k: 99 }))).o.data.m.w2; assert.equal(w.k, 2); assert.equal(w.vu, undefined); await att(1500); assert.equal(lettres.length, 1); assert(/Vanne à recompter/.test(lettres[0].subject) && /Bo en a sorti 2 alors que le stock affichait 0/.test(lettres[0].textContent));
     await B('ecrire', tr('w3', -1, { vu: true })); await att(1500); assert.equal(lettres.length, 1); const co = (await A('ecrire', mv({ w4: { t: 'I', i: 'a', n: 6 } }))).o.data.m.w4; assert.equal(co.q, 6); const w5 = (await B('ecrire', tr('w5', -4, { vu: true }))).o.data.m.w5; assert.equal(w5.k, undefined);
     // sauvegarde puis accès coupé
-    assert.equal((await A('sauvegarde')).o.format, 'gestion-stock-1'); await A('compte', { id: b.id, actif: false }); assert.equal((await B('tout')).s, 401); assert.equal((await B('entrer', { identifiant: 'bo', mdp: 'nouveau-mdp' })).s, 401);
-    const raf = await Promise.all(Array.from({ length: 12 }, () => X('entrer', { identifiant: 'ad', mdp: 'non' }))); assert.equal(raf.filter(x => x.s === 401).length, 6); assert.equal((await X('entrer', { identifiant: 'ad', mdp: 'motdepasse1' })).s, 429);
+    assert.equal((await A('sauvegarde')).o.format, 'gestion-stock-1'); await A('compte', { id: b.id, actif: false }); assert.equal((await B('tout')).s, 401); assert.equal((await B('entrer', { id: b.id })).s, 401);
+    await X('poste', { cle: lien }); const raf = await Promise.all(Array.from({ length: 12 }, () => X('entrer', { id: ad, mdp: 'non' }))); assert.equal(raf.filter(x => x.s === 401).length, 5) /* un essai a déjà été raté plus haut */; assert.equal((await X('entrer', { id: ad, mdp: 'motdepasse1' })).s, 429);
+    // administrateur nommé avec un mot de passe, retiré : le mot de passe disparaît ; nouveau lien : l’ancien ne marche plus
+    await A('compte', { id: b.id, actif: true }); assert.equal((await A('compte', { id: b.id, admin: true, mdp: 'provisoire1' })).o.mdp, true); assert.equal((await B('entrer', { id: b.id })).s, 401); await B('entrer', { id: b.id, mdp: 'provisoire1' }); assert.equal((await B('tout')).s, 403); assert.equal((await B('motdepasse', { ancien: 'provisoire1', mdp: 'nouveau-mdp' })).s, 200); assert.equal((await B('tout')).s, 200);
+    assert.equal((await A('compte', { id: b.id, admin: false })).o.mdp, false); const n = (await A('equipe', {})).o.cle; assert.notEqual(n, lien); assert.equal((await B('tout')).s, 401); assert.equal((await B('etat')).o.poste, false); assert.equal((await A('tout')).s, 200); assert.equal((await C('etat')).o.poste, false); assert.equal((await B('poste', { cle: lien })).s, 400);
     assert(!/Erreur|\[ERROR\]/i.test(S.journal()), S.journal()); console.log('serveur ok'); process.exitCode = 0;
   } finally { faux.close(); await S.fin(); } })().catch(e => { console.error(e); process.exit(1); });

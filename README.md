@@ -1,6 +1,6 @@
 # Gestion de stock
 
-Application web partagée, en français. Chacun se connecte depuis son téléphone avec son identifiant et son mot de passe, cherche un article par sa désignation, voit son adresse et enregistre une sortie ou une entrée. L’historique garde la personne, la date et la quantité.
+Application web partagée, en français. Chacun l’ouvre depuis son téléphone, touche son nom, cherche un article par sa désignation, voit son adresse et enregistre une sortie ou une entrée. L’historique garde la personne, la date et la quantité.
 
 Elle tourne sur l’offre gratuite de Cloudflare : aucun ordinateur à laisser allumé.
 
@@ -12,11 +12,21 @@ Elle tourne sur l’offre gratuite de Cloudflare : aucun ordinateur à laisser a
 2. Cloudflare crée une copie du dépôt : lui donner un nom libre, par exemple `stock-en-ligne`.
 3. Choisir un code long pour `CODE_INSTALLATION` : il empêche un inconnu de créer le compte administrateur avant vous.
 4. Lancer la mise en ligne, puis ouvrir l’adresse qui finit par `workers.dev`.
-5. Créer le compte administrateur avec ce code. S’il y a une sauvegarde, la charger dès le premier écran, puis créer un compte par personne dans **Équipe**, « Comptes et autorisations ».
+5. Créer le compte administrateur avec ce code. S’il y a une sauvegarde, la charger dès le premier écran, puis ajouter les personnes dans **Équipe**, « Comptes et autorisations », et leur envoyer le « Lien pour l’équipe ».
 
 Sur téléphone, « Ajouter à l’écran d’accueil » donne à l’application son icône.
 
 Si une limite quotidienne de l’offre gratuite est dépassée, l’application s’arrête jusqu’au lendemain (minuit UTC) ; elle n’est pas facturée.
+
+## Entrer sans mot de passe
+
+Le lien de l’équipe contient une clé secrète. Un téléphone qui l’a ouvert une fois affiche ensuite la liste des noms : il suffit de toucher le sien. Sans ce lien, l’adresse seule ne montre rien, ni noms ni stock. Un administrateur a en plus un mot de passe, car il peut tout modifier.
+
+Chacun peut toucher le nom d’un collègue : l’historique repose sur la confiance dans l’équipe. En cas de téléphone perdu, « Changer le lien » ferme l’application sur tous les autres appareils. Le code d’installation permet aussi d’ouvrir un nouvel appareil.
+
+## Adresses
+
+Les adresses actuelles, comme `TR2-D6`, restent valables. L’écran **Adresses** crée les nouvelles en 4 parties, allée, rack, emplacement et niveau, une par une ou en série : `A-01-03-2`. On peut ensuite déplacer un article, ou tous ceux d’une adresse.
 
 ## Droits
 
@@ -48,7 +58,7 @@ Ce dépôt est public : n’y mettez jamais de sauvegarde, d’export Navision, 
 ## Fichiers
 
 - `src/serveur.js` : serveur, comptes, base de données, règles d’écriture
-- `public/connexion.js` : connexion, comptes, temps réel
+- `public/connexion.js` : première page, comptes, temps réel
 - `public/app.js` : écrans et saisies ; `public/calc.js` : calculs ; `public/etude.js` : page Méthode
 - `public/commun.js` : erreurs de saisie et taille du texte ; `public/hors-ligne.js` : ouverture sans réseau (ne garde jamais les données)
 - `public/police/` : Atkinson Hyperlegible Next, Braille Institute (licence SIL OFL 1.1)
