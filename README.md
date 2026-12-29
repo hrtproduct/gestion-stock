@@ -27,13 +27,17 @@ Tout le monde peut chercher un article et faire des sorties, avec un panier. Un 
 - gérer les commandes ;
 - modifier les articles et les fournisseurs.
 
-Un administrateur a tous les droits, plus les comptes, les réglages et les sauvegardes. Le serveur vérifie chaque droit, fixe lui-même l’auteur et l’heure, et refuse une sortie supérieure au stock.
+Un administrateur a tous les droits, plus les comptes, les réglages et les sauvegardes. Le serveur vérifie chaque droit, fixe lui-même l’auteur et l’heure, et refuse une sortie supérieure au stock, sauf si la personne confirme qu’il en restait au rayon.
+
+Dans ce cas le stock s’arrête à 0, l’article passe « À recompter », et les personnes qui peuvent corriger le stock sont prévenues par une fenêtre à l’ouverture de l’application. Un comptage efface le signal.
 
 ## Alertes
 
 Le seuil se calcule d’après les sorties, le délai du fournisseur et le conditionnement, après 7 jours de suivi. Les articles concernés apparaissent sous « Bientôt en rupture » et « Rupture ».
 
-Pour les recevoir par e-mail : créer un compte gratuit [Brevo](https://www.brevo.com/fr/), y valider l’adresse d’expédition, créer une clé API, puis la saisir dans **Réglages**, « Régler les e-mails d’alerte ». Si Brevo refuse l’adresse IP, désactiver le blocage dans Sécurité, « IP autorisées ». Les messages sont groupés, au plus un toutes les dix minutes.
+Délais et conditionnements se remplissent au fil du temps : **À faire**, « Délais à renseigner », ou la page de l’article. Tant qu’un délai est vide, celui des **Réglages** sert.
+
+Pour les recevoir par e-mail, avec les articles à recompter : créer un compte gratuit [Brevo](https://www.brevo.com/fr/), y valider l’adresse d’expédition, créer une clé API, puis la saisir dans **Réglages**, « Régler les e-mails d’alerte ». Si Brevo refuse l’adresse IP, désactiver le blocage dans Sécurité, « IP autorisées ». Les messages sont groupés, au plus un toutes les dix minutes.
 
 ## Données
 

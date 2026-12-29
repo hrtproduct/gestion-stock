@@ -92,7 +92,7 @@ function* mouvements() { for (const { data } of M.journal.values()) for (const [
 function ecrisJournal(doc, v, u) {
   verif(objet(v?.m), 'Mouvement incomplet.'); const L = Object.entries(v.m); verif(L.length && L.length <= 400, 'Trop de mouvements en une fois.');
   const tous = new Map(mouvements()), annules = new Set(), stock = {}; for (const m of tous.values()) if (m.t === 'X') annules.add(m.a);
-  const veut = new Set(L.map(([, m]) => m?.i)); for (const [id, m] of tous) if (veut.has(m.i) && m.t !== 'X' && !annules.has(id)) stock[m.i] = arr((stock[m.i] || 0) + m.q);
+  const veut = new Set(L.map(([, m]) => m?.i)); for (const [id, m] of tous) if (veut.has(m.i) && m.t !== 'X' && !annules.has(id)) stock[m.i] = arr((stock[m.i] || 0) + m.q + (m.k || 0));
   const neuf = {};
   for (const [id, m] of L) {
     verif(ID.test(id) && objet(m) && typeof m.i === 'string' && ID.test(m.i), 'Mouvement incomplet.'); if (tous.has(id)) continue; // déjà reçu : nouvel envoi du même mouvement
@@ -103,10 +103,12 @@ function ecrisJournal(doc, v, u) {
       const adm = MOTIFS.ADMIN.includes(m.r) && u.admin; verif((m.t === 'S' || m.t === 'E') && (adm || MOTIFS[m.t].includes(m.r)), 'Motif de mouvement non autorisé.');
       if (m.r === 'reception') verif(droitsDe(u).some(x => x === 'entree' || x === 'commande'), 'Vous n’avez pas cette autorisation. Demandez à un administrateur.', 'droit', 403); else if (m.r === 'initial') peut(u, 'article'); else if (m.t === 'E' || m.r === 'perte' || m.r === 'retourf') peut(u, 'entree');
       verif(nombre(m.q) && (m.t === 'S' ? m.q < 0 : m.q > 0), 'Quantité non valable.'); o.q = arr(m.q); o.r = m.r;
-      if (m.t === 'S') verif(-o.q <= s || m.r === 'import', `Il n’en reste que ${String(s).replace('.', ',')} en stock : quelqu’un vient peut-être d’en prendre.`, 'stock', 409);
+      // Il en restait au rayon alors que le stock disait le contraire : permis si la personne l’a vu, et signalé.
+      if (m.t === 'S' && -o.q > s && m.vu === true && ['conso', 'resa'].includes(m.r)) o.k = arr(-o.q - Math.max(s, 0));
+      else if (m.t === 'S') verif(-o.q <= s || m.r === 'import', `Il n’en reste que ${String(s).replace('.', ',')} en stock : quelqu’un vient peut-être d’en prendre.`, 'stock', 409);
       if (nombre(m.p) && m.p >= 0) o.p = m.p; if (m.o !== undefined) { verif(M.commandes.has(m.o), 'Commande introuvable.'); o.o = m.o; }
     }
-    if (m.c) o.c = String(m.c).slice(0, 200); stock[m.i] = arr(s + o.q); neuf[id] = o;
+    if (m.c) o.c = String(m.c).slice(0, 200); stock[m.i] = arr(s + o.q + (o.k || 0)); neuf[id] = o;
   }
   return range('journal', doc, { m: { ...(M.journal.get(doc)?.data.m), ...neuf } });
 }
@@ -142,20 +144,22 @@ async function envoieMail(R, subject, textContent) {
 function aSignaler() {
   const o = Object.assign({}, ...[...M.articles.values()].map(d => d.data.m)), tous = f => Object.fromEntries([...M[f]].map(([k, d]) => [k, d.data])), mvts = [...mouvements()].map(([id, m]) => ({ ...m, id }));
   const K = Calc.calcule({ items: o, fours: tous('fournisseurs'), cdes: tous('commandes'), mvts, conf: M.reglages.get('general')?.data });
-  return Object.values(K.R).filter(r => !o[r.id].archive).map(r => ({ r, a: o[r.id], etat: Calc.alerte(r) })).filter(x => x.etat);
+  const T = Object.values(K.R).filter(r => !o[r.id].archive).map(r => ({ r, a: o[r.id], etat: Calc.alerte(r) })); return { L: T.filter(x => x.etat), V: T.filter(x => x.r.verif) };
 }
 async function alerte() {
-  const R = reglageMail(); if (!R.actif) return; const L = aSignaler(), deja = Object.fromEntries(bd.prepare('SELECT * FROM signales').all().map(x => [x.i, x.etat]));
+  const R = reglageMail(); if (!R.actif) return; const { L, V } = aSignaler(), deja = Object.fromEntries(bd.prepare('SELECT * FROM signales').all().map(x => [x.i, x.etat]));
   const neufs = L.filter(x => deja[x.r.id] !== x.etat && !(x.etat === 'bientot' && deja[x.r.id])).sort((a, b) => (a.etat === 'bientot') - (b.etat === 'bientot') || a.a.nom.localeCompare(b.a.nom, 'fr'));
-  const n = x => String(x).replace('.', ','), ligne = x => `- ${x.a.nom}\n  N° ${x.a.ref || 'non indiqué'}, adresse ${x.a.lieu || 'non indiquée'}. Reste ${n(x.r.stock)}.${x.r.acmd ? ` À commander : ${n(x.r.acmd)}.` : ''}`;
-  if (neufs.length) {
-    const z = neufs.filter(x => x.etat === 'rupture'), b = neufs.filter(x => x.etat === 'bientot'), bloc = (t, l) => l.length ? `${t}\n\n${l.slice(0, 100).map(ligne).join('\n')}${l.length > 100 ? `\nEt ${l.length - 100} autres dans l’application.` : ''}\n\n` : '';
-    try { await envoieMail(R, neufs.length === 1 ? `Stock : ${neufs[0].a.nom} ${z.length ? 'en rupture' : 'bientôt en rupture'}`.slice(0, 150) : `Stock : ${neufs.length} articles à surveiller`, `Bonjour,\n\n${bloc('En rupture', z)}${bloc('Bientôt en rupture', b)}Message automatique de l’application Gestion de stock.`); }
+  const recompte = V.filter(x => !deja['v:' + x.r.id]), noms = utilisateurs(), tous = [...recompte, ...neufs];
+  const n = x => String(x).replace('.', ','), ou = x => `- ${x.a.nom}\n  N° ${x.a.ref || 'non indiqué'}, adresse ${x.a.lieu || 'non indiquée'}. `, ligneV = ({ r: { verif: m }, ...x }) => `${ou(x)}${noms[m.u]?.nom || 'Quelqu’un'} en a sorti ${n(-m.q)} alors que le stock affichait ${n(arr(-m.q - m.k))}.`;
+  const ligne = x => `${ou(x)}Reste ${n(x.r.stock)}.${x.r.acmd ? ` À commander : ${n(x.r.acmd)}.` : ''}`;
+  if (tous.length) {
+    const z = neufs.filter(x => x.etat === 'rupture'), b = neufs.filter(x => x.etat === 'bientot'), bloc = (t, l, f = ligne) => l.length ? `${t}\n\n${l.slice(0, 100).map(f).join('\n')}${l.length > 100 ? `\nEt ${l.length - 100} autres dans l’application.` : ''}\n\n` : '';
+    try { const seul = new Set(tous.map(x => x.r.id)).size === 1; await envoieMail(R, seul ? `Stock : ${tous[0].a.nom} ${recompte.length ? 'à recompter' : z.length ? 'en rupture' : 'bientôt en rupture'}`.slice(0, 150) : `Stock : ${new Set(tous.map(x => x.r.id)).size} articles à surveiller`, `Bonjour,\n\n${bloc('À recompter', recompte, ligneV)}${bloc('En rupture', z)}${bloc('Bientôt en rupture', b)}Message automatique de l’application Gestion de stock.`); }
     catch (e) { const k = (lisPrive('dernier')?.echecs || 0) + 1; ecrisPrive('dernier', { d: Date.now(), erreur: e.message, echecs: k }); if (k < 6) await ctx.storage.setAlarm(Date.now() + 60 * 60e3); return; }
-    ecrisPrive('dernier', { d: Date.now(), n: neufs.length });
+    ecrisPrive('dernier', { d: Date.now(), n: tous.length });
   }
   // Un article remonté au-dessus du seuil est oublié : il sera signalé de nouveau la prochaine fois.
-  ctx.storage.transactionSync(() => { bd.prepare('DELETE FROM signales').run(); for (const x of L) bd.prepare('INSERT INTO signales VALUES(?,?)').run(x.r.id, x.etat); });
+  ctx.storage.transactionSync(() => { bd.prepare('DELETE FROM signales').run(); for (const x of L) bd.prepare('INSERT INTO signales VALUES(?,?)').run(x.r.id, x.etat); for (const x of V) bd.prepare('INSERT INTO signales VALUES(?,?)').run('v:' + x.r.id, 'recompter'); });
 }
 
 /* ---------- Requêtes ---------- */

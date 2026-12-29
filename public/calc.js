@@ -12,13 +12,15 @@
     const C = { ...CONF, ...conf }, auj = jour(now), R = {};
     const annules = new Set(mvts.filter(m => m.t === 'X').map(m => m.a));
     const vifs = mvts.filter(m => m.t !== 'X' && !annules.has(m.id)).sort((a, b) => a.d - b.d || (a.id < b.id ? -1 : 1));
-    for (const id in items) R[id] = { id, stock: 0, pmp: items[id].prix || 0, debut: null, compte: null, derSortie: null, parJour: {}, encours: 0, retard: false, resa: 0 };
+    for (const id in items) R[id] = { id, stock: 0, pmp: items[id].prix || 0, debut: null, compte: null, derSortie: null, parJour: {}, encours: 0, retard: false, resa: 0, verif: null };
     const recu = {};
     let comptes = 0, justes = 0;
     for (const m of vifs) {
       const r = R[m.i]; if (!r) continue;
       if (m.t === 'E' && m.q > 0 && m.p > 0) { const s = Math.max(r.stock, 0); r.pmp = (s * r.pmp + m.q * m.p) / (s + m.q); }
-      r.stock = net(r.stock + m.q);
+      // k : pièces sorties en plus de ce que le stock affichait. Le stock s’arrête à 0, l’article reste à recompter.
+      r.stock = net(r.stock + m.q + (m.k || 0));
+      if (m.k > 0) r.verif = m; else if (m.t === 'I') r.verif = null;
       const j = jour(m.d);
       if (r.debut === null) r.debut = j;
       if (m.t === 'I') { r.compte = j; if (auj - j < FEN) { comptes++; if (!m.q) justes++; } }
