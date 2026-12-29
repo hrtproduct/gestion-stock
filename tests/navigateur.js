@@ -1,7 +1,7 @@
 process.exitCode = 1; // remis à 0 seulement quand tout est passé
 // Parcours complet dans un navigateur : installation, compte, import, sortie, temps réel. Demande Playwright.
 const { chromium } = require('playwright'), assert = require('assert'), CAP = process.env.CAPTURES;
-(async () => { const S = await require('./lance')(8132), b = await chromium.launch(), err = [];
+(async () => { const S = await require('./lance')(Number(process.env.PORT) || 8132), b = await chromium.launch(), err = [];
   const page = async w => { const p = await (await b.newContext({ viewport: { width: w, height: 820 } })).newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => err.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_|status of|WebSocket/.test(m.text())) err.push(m.text()); }); await p.goto(S.url); return p; };
   const vue = async (p, v) => { await p.evaluate(v => location.hash = v, v); await p.waitForTimeout(150); }, cap = (p, n) => CAP && p.screenshot({ path: CAP + '/' + n + '.png' });
   const prend = async (p, nom, t, q) => { await p.click(`.pr:has-text("${nom}") .es [data-t=${t}]`); await p.fill(`.pr:has-text("${nom}") .cpt input`, q); };
@@ -45,7 +45,7 @@ const { chromium } = require('playwright'), assert = require('assert'), CAP = pr
     // plus que le stock affiché : une question, puis c’est accepté
     await vue(B, 'articles'); await prend(B, 'Tube', 'S', '6'); await B.click('#barre a'); await B.click('#vue .valide .p'); await B.waitForSelector('text=Vous en avez bien pris 6'); await cap(B, 'question'); await B.click('[data-a=confirme]'); await B.click('#vue .valide .p'); await B.waitForSelector('text=C’est enregistré'); await A.waitForSelector('#dlg:has-text("sorti 6 alors que le stock affichait 4")'); await A.click('#dlg .pied button');
     // délais et conditionnements au fil du temps
-    await A.click('[data-a=appro]'); await A.fill('#f-lot', '25'); await A.fill('#f-fdelai', '3'); await A.click('#dlg .p'); await A.waitForSelector('.fiche:has-text("par 25")'); assert(/3 jours/.test(await A.textContent('.fiche'))); await cap(A, 'appro');
+    await A.click('[data-a=appro]'); await A.fill('#f-lot', '25'); await A.fill('#f-fdelai', '3'); await A.click('#dlg .p'); await A.waitForSelector('.fiche:has-text("par 25")'); await A.waitForSelector('.fiche:has-text("3 jours")'); await cap(A, 'appro');
     await vue(A, 'accueil'); await A.click('text=Délais à renseigner : 1 fournisseur'); await A.click('[data-a=delais]'); await cap(A, 'delais'); await A.fill('.lg:has-text("Fourn A") input', 'abc'); await A.click('#dlg .p'); await A.waitForSelector('.lg .err'); await A.fill('.lg:has-text("Fourn A") input', '5'); await A.click('#dlg .p'); await A.waitForSelector('text=1 délai enregistré'); await A.waitForTimeout(200); assert.equal(await A.locator('text=Délais à renseigner').count(), 0);
     // adresses en 4 parties : création en série, article déplacé, recherche, suppression d’une adresse libre
     await vue(A, 'adresses'); await A.click('text=Créer des adresses'); for (const [k, v] of Object.entries({ de0: 'a', de1: '01', a1: '02', de2: '01', a2: '03', de3: '1', a3: '2' })) await A.fill('#f-' + k, v); assert.equal(await A.textContent('#apercu'), '12 adresses, de A-01-01-1 à A-02-03-2.'); await cap(A, 'creeadr'); await A.click('#dlg .p'); await A.click('summary:has-text("Allée A : 12 adresses")'); await cap(A, 'adresses');
