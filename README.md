@@ -18,6 +18,10 @@ Sur téléphone, « Ajouter à l’écran d’accueil » donne à l’applicatio
 
 Si une limite quotidienne de l’offre gratuite est dépassée, l’application s’arrête jusqu’au lendemain (minuit UTC) ; elle n’est pas facturée.
 
+## Pour qui
+
+Une équipe dont beaucoup ont plus de 50 ans et ne sont pas de langue maternelle française. Le but est le suivi du stock : entrées, sorties, adresses. Chaque écran de l’équipe garde donc une seule tâche, des mots courts et un dessin à côté du mot. Tout ce qui est gestion (commandes, alertes, calculs) reste chez l’administrateur.
+
 ## Entrer sans mot de passe
 
 Le lien de l’équipe contient une clé secrète. Un téléphone qui l’a ouvert une fois affiche ensuite la première page. La première fois, on touche aussi son nom, et l’appareil s’en souvient : l’historique sait ainsi qui a fait quoi. Sans ce lien, l’adresse seule ne montre rien, ni noms ni stock. Un administrateur a en plus un mot de passe, car il peut tout modifier.

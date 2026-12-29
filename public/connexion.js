@@ -2,7 +2,7 @@
 {
 const $ = s => document.querySelector(s), esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let moi = null, mode = '';
-const MODES = { simple: ['Utilisateur', 'Fait les sorties'], admin: ['Administrateur', 'Fait les entrées, les sorties et les réglages. Mot de passe demandé'], inventaire: ['Inventaire', 'Tout le monde : entrées, sorties, comptage et adresses'] };
+const MODES = { simple: ['Utilisateur', 'Sorties'], admin: ['Administrateur', 'Entrées, sorties, réglages'], inventaire: ['Inventaire', 'Compter, entrées, sorties, adresses'] };
 // Le choix vaut tant que l’application reste ouverte ; à la prochaine ouverture, la première page revient.
 const choisi = v => { try { if (v === undefined) return MODES[sessionStorage.getItem('stock.mode')] ? sessionStorage.getItem('stock.mode') : ''; v ? sessionStorage.setItem('stock.mode', v) : sessionStorage.removeItem('stock.mode'); } catch {} return v || ''; };
 async function api(url, corps) {
@@ -35,16 +35,17 @@ async function depart() {
   if (!e.poste && !e.moi) return codeEquipe(); mode = mode || choisi();
   const bonjour = fini ? '<strong>Vous avez été déconnecté. Votre panier est gardé.</strong><br>' : '';
   if (!mode) {
-    page('Gestion de stock', `${bonjour}Choisissez pour entrer.`, Object.entries(MODES).map(([k, x]) => [k, ...x]), k => { mode = choisi(k); depart(); });
-    if (e.moi) { const p = document.createElement('p'); p.innerHTML = `Sur cet appareil : <strong>${esc(e.moi.nom)}</strong> <button type="button" class="l">Ce n’est pas moi</button>`; p.querySelector('button').onclick = sortir; $('.entree').append(p); } return;
+document.title = 'Gestion de stock'; $('#vue').innerHTML = Commun.porte(MODES); if (bonjour) $('#vue ul').insertAdjacentHTML('beforebegin', `<p>${bonjour}</p>`);
+    for (const b of document.querySelectorAll('.porte button')) b.onclick = () => { mode = choisi(b.dataset.m); depart(); }; $('#vue h1').focus();
+    if (e.moi) { const p = document.createElement('p'); p.className = 'qui'; p.innerHTML = `<strong>${esc(e.moi.nom)}</strong> <button type="button" class="l">Ce n’est pas moi</button>`; p.querySelector('button').onclick = sortir; $('.entree').append(p); } return;
   }
   if (e.moi && (mode !== 'admin' || e.moi.admin)) return entre(e.moi);
   const L = e.noms.filter(x => mode !== 'admin' || x.mdp).sort((a, b) => a.mdp - b.mdp || a.nom.localeCompare(b.nom, 'fr'));
   if (mode === 'admin' && L.length === 1) return avecMdp(L[0]);
-  page('Qui êtes-vous ?', `${bonjour}Touchez votre nom. L’application s’en souviendra sur cet appareil.`, L.map(x => [x.id, x.nom, x.mdp ? 'Mot de passe demandé' : '']), async (id, b) => { const x = L.find(y => y.id === id); if (x.mdp) return avecMdp(x); b.disabled = true; try { entre((await api('entrer', { id })).moi); } catch (y) { b.disabled = false; $('#vue .err.g').textContent = y.message; } });
+  page('Qui êtes-vous ?', `${bonjour}Touchez votre nom.`, L.map(x => [x.id, x.nom, x.mdp ? 'Mot de passe demandé' : '']), async (id, b) => { const x = L.find(y => y.id === id); if (x.mdp) return avecMdp(x); b.disabled = true; try { entre((await api('entrer', { id })).moi); } catch (y) { b.disabled = false; $('#vue .err.g').textContent = y.message; } });
   $('.entree').append(retour1());
 }
-const retour1 = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'l'; b.textContent = 'Revenir à la première page'; b.onclick = () => { mode = choisi(''); depart(); }; return b; };
+const retour1 = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'l'; b.textContent = 'Retour'; b.onclick = () => { mode = choisi(''); depart(); }; return b; };
 function page(titre, texte, L, choix) {
   document.title = titre + ' · Gestion de stock';
   $('#vue').innerHTML = `<div class="entree"><h1 tabindex="-1">${titre}</h1><p>${texte}</p><ul class="noms">${L.map(([k, t, p]) => `<li><button type="button" data-m="${esc(k)}">${esc(t)}${p ? `<small>${esc(p)}</small>` : ''}</button></li>`).join('')}</ul><p class="err g" role="alert"></p></div>`;
