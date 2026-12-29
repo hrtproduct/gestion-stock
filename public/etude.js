@@ -13,10 +13,10 @@ self.ETUDE = {
   ],
   regles: [
     ['Noter chaque mouvement', 'Entrée, sortie, inventaire : date, quantité, motif et personne. On n’efface jamais, on annule, et l’annulation reste visible.'],
-    ['Distinguer la vente de la casse', 'Seules les sorties « consommation ou vente » servent à prévoir la demande. La casse ne gonfle pas les seuils.'],
+    ['Distinguer la vente de la casse', 'Seules les sorties « consommation ou vente » servent à prévoir la demande. La casse ne gonfle pas les seuils.'],
     ['Classer A, B, C', 'Les articles qui font les premiers 80 % de la valeur consommée sont A, les 15 % suivants B, le reste C. Le classement se refait tout seul.'],
     ['Raisonner sur la position de stock', 'Ce qui est déjà commandé compte, ce qui est réservé pour un chantier se retire : l’application ne propose pas deux fois la même commande.'],
-    ['Alerter avant la rupture', 'L’alerte « À commander » part au point de commande, avec le temps du délai fournisseur devant soi.'],
+    ['Alerter avant la rupture', 'L’alerte « À commander » part au point de commande, avec le temps du délai fournisseur devant soi.'],
     ['Compter un peu, souvent', 'Inventaire tournant : A tous les 30 jours, B tous les 90, C tous les 180. L’exactitude du stock est affichée.'],
     ['Repérer l’argent immobile', 'Articles sans sortie depuis 90 jours, articles non rachetés depuis 2 ans et surstocks sont signalés.']
   ],

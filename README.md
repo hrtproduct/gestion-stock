@@ -1,6 +1,6 @@
 # Gestion de stock
 
-Application web partagée, en français. Chacun se connecte depuis son téléphone avec son identifiant et son mot de passe, cherche un article par sa désignation, voit son adresse et enregistre une sortie ou une entrée. Le journal garde la personne, la date et la quantité.
+Application web partagée, en français. Chacun se connecte depuis son téléphone avec son identifiant et son mot de passe, cherche un article par sa désignation, voit son adresse et enregistre une sortie ou une entrée. L’historique garde la personne, la date et la quantité.
 
 Elle tourne sur l’offre gratuite de Cloudflare : aucun ordinateur à laisser allumé.
 
@@ -12,7 +12,7 @@ Elle tourne sur l’offre gratuite de Cloudflare : aucun ordinateur à laisser a
 2. Cloudflare crée une copie du dépôt : lui donner un nom libre, par exemple `stock-en-ligne`.
 3. Choisir un code long pour `CODE_INSTALLATION` : il empêche un inconnu de créer le compte administrateur avant vous.
 4. Lancer la mise en ligne, puis ouvrir l’adresse qui finit par `workers.dev`.
-5. Créer le compte administrateur avec ce code. Dans **Comptes**, charger la sauvegarde s’il y en a une, puis créer un compte par personne.
+5. Créer le compte administrateur avec ce code. S’il y a une sauvegarde, la charger dès le premier écran, puis créer un compte par personne dans **Équipe**, « Comptes et autorisations ».
 
 Sur téléphone, « Ajouter à l’écran d’accueil » donne à l’application son icône.
 
@@ -20,7 +20,7 @@ Si une limite quotidienne de l’offre gratuite est dépassée, l’application 
 
 ## Droits
 
-Tout le monde peut chercher un article et faire des sorties, avec un panier. Un administrateur accorde le reste personne par personne, dans **Comptes** :
+Tout le monde peut chercher un article et faire des sorties, avec un panier. Un administrateur accorde le reste personne par personne, dans **Équipe**, « Comptes et autorisations » :
 
 - faire des entrées ;
 - corriger le stock (inventaire, annulation du mouvement d’un autre) ;
@@ -37,7 +37,7 @@ Pour les recevoir par e-mail : créer un compte gratuit [Brevo](https://www.brev
 
 ## Données
 
-Tout est dans la base de l’application, chez Cloudflare. Télécharger régulièrement une sauvegarde depuis **Comptes**, et la garder ailleurs.
+Tout est dans la base de l’application, chez Cloudflare. Télécharger régulièrement une sauvegarde depuis **Réglages**, et la garder ailleurs.
 
 Ce dépôt est public : n’y mettez jamais de sauvegarde, d’export Navision, ni de liste d’articles.
 
@@ -45,6 +45,9 @@ Ce dépôt est public : n’y mettez jamais de sauvegarde, d’export Navision, 
 
 - `src/serveur.js` : serveur, comptes, base de données, règles d’écriture
 - `public/connexion.js` : connexion, comptes, temps réel
-- `public/app.js` : écrans et saisies ; `public/calc.js` : calculs ; `public/etude.js` : page Étude
+- `public/app.js` : écrans et saisies ; `public/calc.js` : calculs ; `public/etude.js` : page Méthode
+- `public/commun.js` : erreurs de saisie et taille du texte ; `public/hors-ligne.js` : ouverture sans réseau (ne garde jamais les données)
+- `public/police/` : Atkinson Hyperlegible Next, Braille Institute (licence SIL OFL 1.1)
+- `UX-UI-REFERENCE/` : règles suivies par l’interface ; `AUDIT-UX.md` : note obtenue et ce qui reste à vérifier
 - `public/vendor/` : lecteur Excel SheetJS 0.18.5 (licence Apache 2.0)
 - `tests/` : `npm install`, `npm test`, et `node tests/navigateur.js` avec Playwright

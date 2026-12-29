@@ -1,23 +1,27 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Gestion de stock</title>
-<meta name="description" content="Application partagée de gestion de stock en français : articles, entrées, sorties, inventaires, commandes fournisseurs. Chaque personne se connecte et chaque mouvement porte son nom. Alertes de rupture, stock de sécurité, point de commande et quantités à commander calculés. Liste des articles par désignation et adresse, avec boutons Sortie et Entrée, en noir, pierre et brique. Aussi appelée suivi d'inventaire, magasin, WMS simple.">
+<meta name="description" content="Application partagée de gestion de stock : chercher un article, voir son adresse, enregistrer une sortie ou une entrée.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap">
+<link rel="preload" href="police/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="police.css">
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="app.webmanifest">
 <link rel="icon" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-180.png">
-<meta name="theme-color" content="#e6e3dd">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#1a242e" media="(prefers-color-scheme:dark)">
 <meta name="apple-mobile-web-app-title" content="Stock">
 </head><body>
-<header id="tete"><strong>Gestion de stock</strong><span id="moi"></span></header>
-<div id="bandeau" hidden></div>
+<a class="saut" href="#vue" data-a="saut">Aller au contenu</a>
+<header id="tete"><strong>Gestion de stock</strong><a id="moi" href="#moi"></a></header>
+<div id="bandeau" role="status" hidden></div>
 <nav id="nav" aria-label="Rubriques" hidden></nav>
-<div id="barre" hidden><button class="p" data-a="voirpanier">Voir mon panier</button></div>
-<main id="vue"><p class="vide">Connexion au serveur…</p></main>
+<main id="vue" tabindex="-1"><h1>Gestion de stock</h1><p>Connexion…</p></main>
+<div id="barre" role="region" aria-label="Panier en cours" hidden><a class="btn p" href="#panier">Voir mon panier</a></div>
 <dialog id="dlg" aria-labelledby="dlgt"></dialog>
 <div id="toast" popover="manual" role="status"></div>
+<script src="commun.js"></script>
 <script src="calc.js"></script>
 <script src="etude.js"></script>
 <script src="connexion.js"></script>
