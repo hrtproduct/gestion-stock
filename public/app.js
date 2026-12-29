@@ -139,9 +139,9 @@ ${bloc('Argent immobilisé : ' + eur(imm.reduce((a, i) => a + R[i].valeur, 0)), 
       const u = Object.keys(D.utilisateurs).filter(x => !D.utilisateurs[x].systeme), cx = []; for (const d of Object.values(D.connexions)) for (const c of Object.values(d.m || {})) if (c?.u) cx.push(c); cx.sort((a, b) => b.d - a.d);
       const der = {}, nbm = {}; for (const c of cx) der[c.u] ||= c.d; for (const m of mvts) if (m.t !== 'X' && Date.now() - m.d < 30 * J) nbm[m.u] = (nbm[m.u] || 0) + 1;
       return `<div class="tete"><div><h1>Équipe</h1><p>${enLigne.size ? plur(enLigne.size, 'personne connectée', 'personnes connectées') + ' en ce moment' : ''}</p></div></div>
-<section><div class="pan"><ul>${u.sort((a, b) => (der[b] || 0) - (der[a] || 0)).map(i => { const pf = profils[i]?.name, x = D.utilisateurs[i]; return `<li><div class="li us"><span class="n">${esc(nomU(i))}${i === moi.id ? ' (vous)' : ''}<small>${x.systeme ? 'Import automatique, pas une personne' : x.declare ? 'Identité déclarée, compte non vérifié' : pf ? 'Compte Claude : ' + esc(pf) : 'Compte Claude vérifié'}</small></span><span class="s">Dernière connexion<br>${der[i] ? dt(der[i]) : 'inconnue'}</span><span class="s">${plur(nbm[i] || 0, 'mouvement')} sur 30 jours</span><span>${enLigne.has(i) ? '<i class="en"></i>En ligne' : '<small>Hors ligne</small>'}</span></div></li>`; }).join('')}</ul></div></section>
+<section><div class="pan"><ul>${u.sort((a, b) => (der[b] || 0) - (der[a] || 0)).map(i => { const pf = profils[i]?.name, x = D.utilisateurs[i]; return `<li><div class="li us"><span class="n">${esc(nomU(i))}${i === moi.id ? ' (vous)' : ''}<small>${x.systeme ? 'Import automatique, pas une personne' : x.declare ? 'Identité déclarée, compte non vérifié' : x.inactif ? 'Accès coupé' : pf ? esc(pf) : ''}</small></span><span class="s">Dernière connexion<br>${der[i] ? dt(der[i]) : 'inconnue'}</span><span class="s">${plur(nbm[i] || 0, 'mouvement')} sur 30 jours</span><span>${enLigne.has(i) ? '<i class="en"></i>En ligne' : '<small>Hors ligne</small>'}</span></div></li>`; }).join('')}</ul></div></section>
 <section><h2>Dernières connexions</h2><div class="pan"><ul>${cx.slice(0, 50).map(c => `<li><div class="li" style="grid-template-columns:minmax(0,1fr) auto"><span class="n">${esc(nomU(c.u))}</span><span class="s">${dt(c.d)}</span></div></li>`).join('') || '<li class="s">Aucune connexion enregistrée.</li>'}</ul></div></section>
-<section><h2>Donner ou retirer un accès</h2><div class="pan"><p>L’accès se gère avec le bouton Partager de la page. Seules les personnes invitées peuvent ouvrir l’application, avec leur propre compte Claude et leur propre mot de passe. Une personne en lecture seule peut consulter, mais ne peut rien enregistrer : ses visites n’apparaissent donc pas ici.</p></div></section>`; } },
+<section><h2>Donner ou retirer un accès</h2><div class="pan"><p>Un administrateur crée les comptes et coupe les accès avec le bouton « Comptes », en haut de la page. Chaque personne a son identifiant et son mot de passe.</p></div></section>`; } },
 
   etude: { nom: 'Étude', o: 7, corps: () => { const E = ETUDE; return `<div class="etude"><div><h1>Trois livres, sept règles, une application</h1><p>Ce que disent trois ouvrages de référence sur la gestion de stock, et ce que l’application en fait.</p></div>
 <div class="livres">${E.livres.map(l => `<article class="livre"><h2>${esc(l.t)}</h2><p class="s">${esc(l.a)}</p><p>${esc(l.r)}</p><ul>${l.p.map(p => `<li>${esc(p)}</li>`).join('')}</ul><p><a href="${l.u}">Présentation du livre</a></p></article>`).join('')}</div>
@@ -191,7 +191,7 @@ function dessineBandeau() {
 }
 let lesPf = 0; async function chargeProfils() { if (!userCap || demo || Date.now() - lesPf < 5000) return; lesPf = Date.now(); const p = await userCap.profiles(Object.keys(D.utilisateurs)); profils = p; dessine(); }
 let tt; function toast(m, act) { const t = $('#toast'); t.textContent = ''; const s = document.createElement('span'); s.textContent = m; t.append(s); if (act) { const b = document.createElement('button'); b.textContent = act[0]; b.onclick = () => { t.hidePopover(); act[1](); }; t.append(b); } if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); clearTimeout(tt); tt = setTimeout(() => t.matches(':popover-open') && t.hidePopover(), 7000); }
-const echec = e => e?.code === 'quota_exceeded' ? 'La base est pleine : rien n’a été enregistré. Exportez puis archivez des données.' : e?.code === 'invalid_argument' ? 'Enregistrement refusé. Votre accès est peut-être en lecture seule : demandez un accès en modification.' : 'Pas enregistré : la connexion a échoué. Votre saisie est toujours là, réessayez.';
+const echec = e => e?.serveur ? e.message : e?.code === 'quota_exceeded' ? 'La base est pleine : rien n’a été enregistré. Exportez puis archivez des données.' : e?.code === 'invalid_argument' ? 'Enregistrement refusé. Votre accès est peut-être en lecture seule : demandez un accès en modification.' : 'Pas enregistré : la connexion a échoué. Votre saisie est toujours là, réessayez.';
 
 /* ---------- Fenêtres ---------- */
 let F = null;
@@ -241,7 +241,7 @@ ${cd.map(o => `<button data-a="commande" data-id="${esc(o.id)}">Voir la commande
     return `<form data-s="reception" novalidate>${tet('Commande ' + esc(nomF(c.four)))}${inf}<div><span class="et ${o.retard ? 'retard' : o.st}">${o.retard ? 'En retard' : STC[o.st]}</span> <strong>${eur(o.total)}</strong></div>
 <div>${o.lignes.map(l => `<div class="lg" style="grid-template-columns:minmax(0,1fr) 130px"><span><strong>${esc(art(l.i).nom)}</strong><br><small>Commandé ${qu(l.q, l.i)}, reçu ${nb(l.recu)}</small></span>${o.ouverte && l.reste ? `<label for="l-${esc(l.i)}"><small>Reçu maintenant</small><input id="l-${esc(l.i)}" name="l-${esc(l.i)}" data-l="${esc(l.i)}" ${DEC} value="${nv(l.reste)}"></label>` : '<span class="s">Complet</span>'}</div>`).join('')}</div>
 <p class="err" role="alert"></p><div class="pied">${o.ouverte ? `<button class="p"${wr()}>Enregistrer la réception</button><button type="button" data-a="solder" data-id="${esc(id)}"${wr()}>Clore sans attendre le reste</button>` : ''}<button type="button" data-a="copier" data-id="${esc(id)}">Copier le texte</button></div></form>`; },
-  importer: () => `<form data-s="importer" novalidate>${tet('Importer un fichier')}<p>Les listes d’articles exportées de Navision sont reconnues telles quelles. Pour un autre tableau, gardez une ligne de titres ; seule la colonne <strong>nom</strong> est obligatoire.</p><label for="f-fic">Fichier Excel ou CSV<input type="file" id="f-fic" accept=".xlsx,.xls,.csv"></label><label for="f-txt">Ou collez le tableau ici<textarea id="f-txt" name="txt" rows="6" placeholder="nom&#9;référence&#9;stock&#9;prix&#9;fournisseur&#9;conso"></textarea></label><label for="f-al" style="display:flex;align-items:center;gap:12px;min-height:44px"><input type="checkbox" id="f-al" style="width:22px;min-height:22px;flex:none">Remettre aussi le stock des articles déjà connus au niveau du fichier</label><p class="note" id="apercu" aria-live="polite">Une référence déjà connue met à jour l’article. Son stock ne change que si la case est cochée.</p><p class="err" role="alert"></p><div class="pied"><button class="p"${wr()}>Importer les articles</button></div></form>`,
+  importer: () => `<form data-s="importer" novalidate>${tet('Importer un fichier')}<p>Les listes d’articles exportées de Navision sont reconnues telles quelles : référence, désignation, fournisseur, stock et adresse. Un stock négatif devient 0. Pour un autre tableau, gardez une ligne de titres ; seule la colonne <strong>nom</strong> est obligatoire.</p><label for="f-fic">Fichier Excel ou CSV<input type="file" id="f-fic" accept=".xlsx,.xls,.csv"></label><label for="f-txt">Ou collez le tableau ici<textarea id="f-txt" name="txt" rows="6" placeholder="nom&#9;référence&#9;stock&#9;prix&#9;fournisseur&#9;conso"></textarea></label><label for="f-al" style="display:flex;align-items:center;gap:12px;min-height:44px"><input type="checkbox" id="f-al" style="width:22px;min-height:22px;flex:none">Remettre aussi le stock des articles déjà connus au niveau du fichier</label><p class="note" id="apercu" aria-live="polite">Une référence déjà connue met à jour l’article. Son stock ne change que si la case est cochée.</p><p class="err" role="alert"></p><div class="pied"><button class="p"${wr()}>Importer les articles</button></div></form>`,
   seuils: a => { const l = actifs().filter(i => !K.R[i].regle && !(a.vus || []).includes(i)).sort((p, q) => (art(q).dachat || 0) - (art(p).dachat || 0) || tri(p, q)), z = l.slice(0, 20); F.arg.l = z; return `<form data-s="seuils" novalidate>${tet('Estimer les consommations')}<p>Combien en sort-il par mois, à peu près ? Les articles achetés récemment passent en premier. Laissez vide si vous ne savez pas.</p><p class="s">${plur(l.length, 'article restant', 'articles restants')}</p><div>${z.map(i => `<div class="lg" style="grid-template-columns:minmax(0,1fr) 120px"><label for="l-${esc(i)}">${esc(art(i).nom)}<small>${esc([art(i).ref, art(i).lieu].filter(Boolean).join(' · '))}, ${qu(K.R[i].stock, i)} en stock</small></label><input id="l-${esc(i)}" name="l-${esc(i)}" data-l="${esc(i)}" ${DEC} placeholder="par mois"></div>`).join('') || '<p>Tous les articles ont une consommation ou des seuils.</p>'}</div><p class="err" role="alert"></p><div class="pied">${z.length ? '<button class="p" name="fin" value="0">Enregistrer et voir la suite</button><button name="fin" value="1">Enregistrer et fermer</button>' : ''}</div></form>`; },
   texte: a => `<div>${tet('Copier le texte')}<textarea id="f-txt" readonly rows="12">${esc(a.txt)}</textarea><p class="s">Sélectionnez tout, puis copiez.</p></div>`
 };
@@ -284,7 +284,8 @@ dlg.addEventListener('focusin', e => { if (e.target.name === 'rech' && !(F.kind 
 
 /* ---------- Import / export ---------- */
 const COLS = { nom: /^(nom|d[ée]signation|article|libell[ée]|produit)/, ref: /^(r[ée]f|code|sku)/, unite: /^unit/, stock: /^(stock|quantit|qt)/, prix: /^(prix|co[uû]t|pu)/, four: /^fourn/, delai: /^d[ée]lai/, lieu: /^(empl|lieu|rayon)/, lot: /^(cond|lot|colis)/, consoMois: /^conso/ };
-const NAV = { 'n°': 'ref', 'référence fournisseur': 'refF', 'désignation': 'nom', 'unité de base': 'unite', 'prix unitaire catalogue': 'pcat', 'coût unitaire': 'prix', 'n° fournisseur': 'four', 'solde période': 'total', 'solde période stock': 'stock', 'qté sur commande service': 'reserve', 'qté sur commande achat': 'cde', 'date dernier achat': 'dachat', 'n° emplacement': 'lieu', 'code catégorie article': 'cat', 'code fabricant': 'fab' };
+// Export Navision : on ne garde que la référence, la désignation, le fournisseur, le stock et l’adresse.
+const NAV = { 'n°': 'ref', 'désignation': 'nom', 'n° fournisseur': 'four', 'solde période stock': 'stock', 'n° emplacement': 'lieu' };
 function lisTableau(t) {
   const L = t.replace(/\r/g, '').split('\n').filter(x => x.trim()), vide = { erreur: 'Il faut une ligne de titres avec une colonne « nom » ou « désignation », puis au moins un article.', l: [] };
   const coupe = (x, s) => x.split(s).map(c => c.trim().replace(/^"|"$/g, '').replace(/""/g, '"')); let h, s, d = -1, nav = false;
@@ -292,9 +293,8 @@ function lisTableau(t) {
   if (d < 0 || d === L.length - 1) return vide;
   let saut = 0; const l = []; L.slice(d + 1).forEach((x, n) => { const o = { n: n + d + 2 }; coupe(x, s).forEach((c, k) => { if (h[k] && c) o[h[k]] = c; }); o.nom ? l.push(o) : saut++; });
   for (const o of l) {
-    for (const k of ['stock', 'total', 'prix', 'pcat', 'reserve', 'cde', 'delai', 'lot', 'consoMois']) if (o[k] !== undefined) { const v = num(o[k]); if (v === null || (v < 0 && !(nav && ['stock', 'total'].includes(k)))) return { erreur: `Ligne ${o.n} : « ${o[k]} » n’est pas un nombre valable.`, l: [] }; o[k] = v; }
+    for (const k of ['stock', 'prix', 'delai', 'lot', 'consoMois']) if (o[k] !== undefined) { const v = num(o[k]); if (v === null || (v < 0 && !nav)) return { erreur: `Ligne ${o.n} : « ${o[k]} » n’est pas un nombre valable.`, l: [] }; o[k] = Math.max(0, v); }
     if (o.dachat) o.dachat = /^\d{4}-\d\d-\d\d/.test(o.dachat) ? finJ(o.dachat.slice(0, 10)) : /^\d\d\/\d\d\/\d{4}/.test(o.dachat) ? finJ(o.dachat.slice(0, 10).split('/').reverse().join('-')) : undefined;
-    if (nav && o.total !== undefined && o.total !== o.stock) o.hors = Calc.net(o.total - (o.stock || 0));
   }
   return { l, saut, nav };
 }
@@ -362,24 +362,22 @@ const ENV = {
     await ecrisMvts(Object.entries(l).map(([i, q]) => ({ t: 'E', i, q, o, r: 'reception', p: D.commandes[o].lignes[i]?.p || 0 }))); ferme(); toast('Réception enregistrée, stock mis à jour.'); },
   async importer() {
     const p = lisTableau(V('txt')); oblige(!p.erreur, p.erreur); oblige(p.l.length, 'Aucune ligne à importer.'); oblige(Object.keys(D.articles).length + p.l.length <= 10000, 'Cette version accepte 10 000 articles au plus.');
-    const connus = {}; for (const i in D.articles) if (art(i).ref) connus[art(i).ref.toLowerCase()] = i; const fs = {}, X = {}, mv = [], cd = {}, al = $('#f-al').checked, t = Date.now(); let maj = 0;
+    const connus = {}; for (const i in D.articles) if (art(i).ref) connus[art(i).ref.toLowerCase()] = i; const fs = {}, X = {}, mv = [], al = $('#f-al').checked, t = Date.now(); let maj = 0;
     for (const o of p.l) {
-      const cle = (o.ref || '').toLowerCase(), old = cle && connus[cle], id = old || uid8(), x = { nom: o.nom }; for (const k of ['ref', 'refF', 'unite', 'lieu', 'prix', 'pcat', 'cat', 'fab', 'dachat', 'hors', 'delai', 'lot', 'consoMois']) if (o[k] !== undefined) x[k] = o[k];
+      const cle = (o.ref || '').toLowerCase(), old = cle && connus[cle], id = old || uid8(), x = { nom: o.nom }; for (const k of ['ref', 'refF', 'unite', 'lieu', 'prix', 'pcat', 'cat', 'fab', 'dachat', 'delai', 'lot', 'consoMois']) if (o[k] !== undefined) x[k] = o[k];
       if (old && K.R[old]) delete x.prix; if (o.reserve !== undefined) Object.assign(x, { reserve: o.reserve, resD: t });
       if (o.four) x.four = fs[o.four.toLowerCase()] ||= await trouveFour(o.four); if (!old) { x.mode = 'auto'; x.unite ||= 'pièces'; if (cle) connus[cle] = id; } else maj++;
       X[id] = x; if (!old && o.stock) mv.push({ t: o.stock > 0 ? 'E' : 'S', i: id, q: o.stock, r: 'initial' });
       if (old && K.R[old] && al && o.stock !== undefined) { const e = Calc.net(o.stock - K.R[old].stock); if (e) mv.push({ t: e > 0 ? 'E' : 'S', i: old, q: e, r: 'import' }); }
-      if (!old && o.cde > 0) (cd[x.four || ''] ||= {})[id] = { q: o.cde, p: o.prix || 0 };
     }
     // Rejouable : si l’envoi échoue en route, relancer l’import complète les articles déjà créés.
     await ecrisMvts(mv); await base.articles(X, n => { const z = $('#apercu'); if (z) z.textContent = `${nb(n)} articles sur ${nb(p.l.length)}…`; });
-    for (const f in cd) { const id = uid8(); await base.set('commandes', id, { num: 'REPRISE-' + id.slice(0, 3).toUpperCase(), four: f, statut: 'envoyee', d: t, u: moi.id, envoi: t, envu: moi.id, lignes: cd[f] }); }
     ferme(); toast(`${plur(p.l.length - maj, 'article ajouté', 'articles ajoutés')}${maj ? ', ' + plur(maj, 'mis à jour', 'mis à jour') : ''}.`);
   },
   async seuils(fin) { const l = lignesF(), X = {}, z = F.arg.l, vus = [...(F.arg.vus || []), ...z.filter(i => !l[i])]; for (const i in l) X[i] = { consoMois: l[i], mode: 'auto' }; if (Object.keys(X).length) await base.articles(X); if (fin === '1') { ferme(); toast('Consommations enregistrées, seuils calculés.'); } else { await pause(80); ouvre('seuils', { vus }); } },
   async reglages(_, f) { const x = {}; for (const e of f.querySelectorAll('input,select')) { const v = num(e.value); oblige(v !== null && v >= 0, 'Tous les réglages doivent être des nombres positifs.'); x[e.name] = v; } await base.merge('reglages', 'general', x); toast('Réglages enregistrés, seuils recalculés.'); }
 };
-async function chargeXlsx() { if (self.XLSX) return; await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => ko({ saisie: 'Le lecteur Excel n’a pas pu se charger. Copiez-collez le tableau à la place.' }); document.head.append(s); }); }
+async function chargeXlsx() { if (self.XLSX) return; await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'vendor/xlsx.full.min.js'; s.onload = ok; s.onerror = () => ko({ saisie: 'Le lecteur Excel n’a pas pu se charger. Copiez-collez le tableau à la place.' }); document.head.append(s); }); }
 async function trouveFour(nom) { const k = Object.keys(D.fournisseurs).find(f => nomF(f).toLowerCase() === nom.toLowerCase()); if (k) return k; const id = uid8(); await base.set('fournisseurs', id, { nom, delai: null, ecart: null }); return id; }
 let occupe = false;
 async function garde(f, zone, bouton) {
@@ -387,7 +385,7 @@ async function garde(f, zone, bouton) {
   try { if (erreurBase && !demo) throw {}; donnees(); await f(); } catch (e) { const m = e?.saisie || echec(e); if (!e?.saisie && !e?.code && e?.message) console.error(e); if (er && er.isConnected) { er.textContent = m; er.scrollIntoView({ block: 'nearest' }); } else toast(m); } finally { occupe = false; if (bouton) bouton.disabled = false; }
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; e.preventDefault(); const f = ACT[b.dataset.a]; const r = f.constructor.name === 'AsyncFunction' ? garde(() => f(b.dataset, b), b.closest('form'), b) : f(b.dataset, b); });
-document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (f.dataset.s === 'entrer') return entrer(f); if (ENV[f.dataset.s]) garde(() => ENV[f.dataset.s](e.submitter?.value, f), f, e.submitter || f.querySelector('.p')); });
+document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (ENV[f.dataset.s]) garde(() => ENV[f.dataset.s](e.submitter?.value, f), f, e.submitter || f.querySelector('.p')); });
 document.addEventListener('input', e => { const k = e.target.dataset?.f; if (k && connecte) { filtre[k] = e.target.value; dessine(); } });
 addEventListener('hashchange', () => { if (dlg.open) ferme(); dessine(); });
 
@@ -396,26 +394,11 @@ let etatCo = 'attente', moiCap = null, lectureR = false;
 function ecranConnexion() {
   if (connecte) return; $('#nav').hidden = true; vueMontee = ''; const v = $('#vue');
   if (etatCo === 'attente') { v.innerHTML = '<div class="entree"><h1>Gestion de stock</h1><p>Vérification de votre accès…</p></div>'; return; }
-  if (etatCo === 'refus') { v.innerHTML = `<div class="entree"><h1>Connexion impossible</h1><p>L’application n’a pas pu ouvrir la base partagée. Connectez-vous à Claude avec le compte invité, puis rouvrez la page.</p><br><button data-a="demo">Voir un exemple rempli</button></div>`; return; }
-  const id = moi.id, connu = D.utilisateurs[id]?.nom || '';
-  v.innerHTML = `<div class="entree"><h1>${connu ? 'Bonjour ' + esc(connu) : 'Bienvenue'}</h1><p>${moi.declare ? 'Votre compte n’a pas pu être identifié : votre nom sera marqué « déclaré ».' : 'Votre compte Claude est reconnu.'} Votre connexion et vos mouvements seront visibles par l’équipe.</p>
-<form data-s="entrer"><label for="e-nom">Votre nom dans l’équipe<input id="e-nom" name="nom" required maxlength="60" autocomplete="name" value="${esc(connu || moi.propose || '')}"></label><p class="err" role="alert"></p><button class="p">Se connecter</button><button type="button" class="l" data-a="demo">Voir un exemple rempli</button></form></div>`;
+  if (etatCo === 'refus') { v.innerHTML = `<div class="entree"><h1>Connexion impossible</h1><p>L’application n’a pas pu ouvrir la base partagée. Rouvrez la page.</p><br><button data-a="demo">Voir un exemple rempli</button></div>`; return; }
 }
-async function entrer(f) {
-  const nom = f.nom.value.trim(), er = f.querySelector('.err'); if (!nom) { er.textContent = 'Indiquez votre nom.'; return; }
-  const pris = Object.keys(D.utilisateurs).some(u => u !== moi.id && nomU(u).toLowerCase() === nom.toLowerCase()); if (pris) { er.textContent = 'Ce nom est déjà utilisé dans l’équipe. Ajoutez une initiale.'; return; }
-  const b = f.querySelector('.p'); b.disabled = true; await ouvreSession(nom, m => { er.textContent = m; b.disabled = false; });
-}
-async function ouvreSession(nom, rate) {
-  if (!lecture) try {
-    if (D.utilisateurs[moi.id]?.nom !== nom) await base.merge('utilisateurs', moi.id, { nom, declare: !!moi.declare });
-    const der = Number(mem.get('localStorage', 'stock.der.' + moi.id)) || 0;
-    if (Date.now() - der > 15 * 60e3 || !mem.get('sessionStorage', 'stock.session')) { await consigne('connexions', { [uid8()]: { u: moi.id, d: Date.now() } }); mem.set('localStorage', 'stock.der.' + moi.id, Date.now()); }
-  } catch (e) { if (e?.code === 'invalid_argument') lecture = true; else return rate(echec(e)); }
-  moi.nom = nom; mem.set('sessionStorage', 'stock.session', moi.id); connecte = true; dessine(); presence(); reprend();
-}
-async function presence() { if (demo) return; const room = await claude.use('room'); if (!room) return; room.presence({ u: moi.id }).catch(() => {}); room.onPeers(c => { enLigne = new Set(c.peers.filter(p => p.kind === 'viewer').map(p => p.by || p.presence.u).filter(x => typeof x === 'string' && D.utilisateurs[x])); if (vue() === 'equipe') dessine(); }, () => {}); }
-function quitte() { demo = false; connecte = false; enLigne = new Set(); moi = moiCap; lecture = lectureR; base = baseR; D = REEL; sale = true; filtre.ju = ''; $('#nav').hidden = true; dessineBandeau(); ecranConnexion(); }
+async function ouvreSession(nom) { moi.nom = nom; connecte = true; dessine(); presence(); reprend(); }
+async function presence() { if (demo) return; const room = await SOCLE.use('room'); if (!room) return; room.presence({ u: moi.id }).catch(() => {}); room.onPeers(c => { enLigne = new Set(c.peers.filter(p => p.kind === 'viewer').map(p => p.by || p.presence.u).filter(x => typeof x === 'string' && D.utilisateurs[x])); if (vue() === 'equipe') dessine(); }, () => {}); }
+function quitte() { location.reload(); }
 
 /* ---------- Exemple en mémoire ---------- */
 function lanceDemo() {
@@ -441,9 +424,9 @@ async function demarre(etat) {
   repris = etat?.filtre ? etat : null;
   if (mem.get('sessionStorage', 'stock.demo')) { lanceDemo(); reprend(); }
   else ecranConnexion();
-  if (!self.claude?.use) { etatCo = 'refus'; ecranConnexion(); return; }
-  claude.use('downloads').then(x => { dl = x; });
-  const [d, u] = await Promise.all([claude.use('db'), claude.use('user')]);
+  if (!self.SOCLE?.use) { etatCo = 'refus'; ecranConnexion(); return; }
+  SOCLE.use('downloads').then(x => { dl = x; });
+  const [d, u] = await Promise.all([SOCLE.use('db'), SOCLE.use('user')]);
   const montre = e => { etatCo = e; if (!demo) { moi = moiCap; lecture = lectureR; base = baseR; ecranConnexion(); } };
   if (!d) return montre('refus');
   userCap = u; const me = u ? await u.me() : null;
@@ -451,10 +434,7 @@ async function demarre(etat) {
   lectureR = (u ? await u.can('data.write') : null) === false; baseR = baseReelle(d);
   for (let k = 0; k < 100 && !(pret.utilisateurs && pret.connexions) && !erreurBase; k++) await pause(150);
   if (erreurBase || !pret.utilisateurs) return montre('refus');
-  montre('pret'); const n = REEL.utilisateurs[moiCap.id]?.nom;
-  if (!demo && n && mem.get('sessionStorage', 'stock.session') === moiCap.id) await ouvreSession(n, () => {});
+  montre('pret'); if (!demo) await ouvreSession(moiCap.propose);
 }
-const hot = self.claude?.hot;
-hot?.snapshot?.(() => ({ filtre: { ...filtre }, f: F ? { kind: F.kind, arg: { ...F.arg }, vals: [...dlg.querySelectorAll('input,select,textarea')].filter(e => e.id && e.type !== 'file').map(e => [e.id, /radio|checkbox/.test(e.type) ? e.checked : e.value, e.dataset.l]) } : null }));
-hot?.ready ? hot.ready(demarre) : demarre(hot?.data);
+demarre();
 }

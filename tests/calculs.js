@@ -1,4 +1,4 @@
-const {calcule,JOUR}=require('../calc.js');const assert=require('assert');const now=new Date(2026,11,29,12).getTime();
+const {calcule,JOUR}=require('../public/calc.js');const assert=require('assert');const now=new Date(2026,11,29,12).getTime();
 const four={f:{delai:4,ecart:1}},it=x=>({a:{nom:'a',four:'f',prix:10,...x}});const mk=l=>l.map((m,k)=>({id:'m'+k,u:'u',i:'a',d:now-k,...m}));
 let r=calcule({items:it({consoMois:300,svc:95}),fours:four,cdes:{},mvts:mk([{t:'E',q:50,r:'initial'}]),conf:{}},now).R.a;
 // d=10 sd=5 : ss=ceil(1.645*sqrt(4*25+100))=24 ; rop=64 ; qec=round(sqrt(2*3650*15/2))=234

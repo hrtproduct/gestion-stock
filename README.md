@@ -1,28 +1,44 @@
 # Gestion de stock
 
-Application partagée de gestion de stock, en français : articles, entrées, sorties, inventaires, commandes fournisseurs, stock de sécurité et alertes de recomplètement. Chaque mouvement porte le nom de la personne et l’heure.
+Application partagée de gestion de stock, en français. Chacun se connecte avec son identifiant et son mot de passe, cherche un article par sa désignation, voit son adresse et enregistre une sortie ou une entrée. Le journal garde la personne, la date et la quantité.
 
-## Fichiers
+Un seul programme, aucune dépendance à installer : il faut seulement [Node.js](https://nodejs.org) 22.13 ou plus récent.
 
-- `index.html`, `style.css` : la page et son apparence
-- `calc.js` : les calculs (stock, classes A/B/C, stock de sécurité, point de commande, quantité proposée)
-- `etude.js` : le texte de la page Étude, tirée de trois livres de référence
-- `app.js` : les écrans, les saisies, l’import Excel / Navision et la base partagée
-- `tests/` : les tests
+## Installer sur un ordinateur de l’entreprise
 
-## Fonctionnement
+1. Installer Node.js (version LTS).
+2. Télécharger ce dépôt : bouton **Code**, puis **Download ZIP**, et décompresser le dossier.
+3. Double-cliquer sur `DEMARRER.bat` (ou lancer `node serveur.js`). Une fenêtre affiche les adresses et un **code d’installation**.
+4. Ouvrir `http://localhost:3000` et créer le compte administrateur avec ce code.
+5. Dans **Comptes** : charger une sauvegarde si vous en avez une, puis créer un compte par personne.
+6. Les collègues ouvrent l’adresse « Pour les collègues » depuis le même réseau. Si Windows demande une autorisation réseau, accepter pour les réseaux privés.
 
-L’application tourne comme artifact Claude : la base partagée, la connexion des utilisateurs et la présence en ligne viennent de `window.claude`. Ouverte ailleurs, elle ne propose que l’exemple rempli de données inventées.
+L’ordinateur doit rester allumé et la fenêtre ouverte. Sur ce réseau, la liaison n’est pas chiffrée : ne pas ouvrir ce port sur Internet.
 
-Le stock n’est jamais stocké : il est recalculé à partir du journal des mouvements. Une erreur s’annule, elle ne s’efface pas.
+## Installer sur un hébergeur
 
-## Tests
+Un `Dockerfile` est fourni. Il faut un hébergeur qui offre le HTTPS et un **disque permanent** monté sur `/donnees`, sinon la base est perdue à chaque redémarrage. Le code d’installation s’affiche dans les journaux du serveur. Une seule instance à la fois.
 
-```
-node tests/calculs.js
-node tests/navigateur.js   # demande Playwright et Chromium
-```
+## Droits
+
+| | Utilisateur | Administrateur |
+|---|---|---|
+| Entrées, sorties, inventaires, commandes | oui | oui |
+| Articles, fournisseurs, import, réglages | non | oui |
+| Comptes et sauvegardes | non | oui |
+
+Le serveur fixe lui-même l’auteur et l’heure de chaque mouvement, et refuse une sortie supérieure au stock. Un mouvement s’annule, il ne s’efface pas.
 
 ## Données
 
-Ce dépôt est public : n’y mettez ni export Navision, ni prix, ni liste de fournisseurs. Les fichiers Excel et CSV sont ignorés par Git.
+Tout est dans le dossier `donnees/` (base SQLite). Télécharger régulièrement une sauvegarde depuis **Comptes**, et la garder ailleurs que sur ce poste.
+
+Ce dépôt est public : n’y mettez jamais de sauvegarde, d’export Navision, ni de liste d’articles.
+
+## Fichiers
+
+- `serveur.js` : serveur, comptes, base de données, règles d’écriture
+- `public/connexion.js` : connexion, comptes, temps réel
+- `public/app.js` : écrans et saisies ; `public/calc.js` : calculs ; `public/etude.js` : page Étude
+- `public/vendor/` : lecteur Excel SheetJS 0.18.5 (licence Apache 2.0)
+- `tests/` : `npm test`, et `node tests/navigateur.js` avec Playwright

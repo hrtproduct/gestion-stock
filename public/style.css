@@ -14,7 +14,7 @@ h1{font-size:clamp(var(--t5),5vw,var(--t6));line-height:1.1;letter-spacing:-.02e
 h2{font-size:var(--t4);line-height:1.2}h3{font-size:var(--t3);line-height:1.2}
 small,.s{font-size:var(--t1);color:var(--gris)}
 a{color:var(--brt)}
-claude-header{display:flex;align-items:center;gap:var(--e3);min-height:36px;padding:var(--e1) max(var(--e4),env(safe-area-inset-right)) var(--e1) max(var(--e4),env(safe-area-inset-left));font-size:var(--t1)}
+#tete{display:flex;align-items:center;gap:var(--e3);min-height:36px;padding:var(--e1) max(var(--e4),env(safe-area-inset-right)) var(--e1) max(var(--e4),env(safe-area-inset-left));font-size:var(--t1)}
 #moi{color:var(--gris);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 main{max-width:1240px;margin:auto;padding:var(--e5) max(var(--e4),env(safe-area-inset-right)) var(--e7) max(var(--e4),env(safe-area-inset-left))}
 #bandeau{background:var(--encre);color:var(--fond);padding:var(--e2) var(--e4);display:flex;flex-wrap:wrap;gap:var(--e2) var(--e4);align-items:center;font-size:var(--t1)}
@@ -106,3 +106,9 @@ dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:12px 12px 0 0;m
 .es{display:grid;grid-template-columns:1fr 1fr;gap:var(--e2)}.es button{padding-inline:var(--e2)}.es button:first-child{background:var(--encre);color:var(--pan);border-color:var(--encre)}
 @media(max-width:760px){.pr{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--e2) var(--e4)}.ouvre,.es{grid-column:1/-1}}
 @media(max-width:760px){.adm,#fo{display:none}.outils{grid-template-columns:repeat(2,minmax(0,1fr))}.outils input{grid-column:1/-1}}
+.compte{margin-left:auto;display:flex;gap:var(--e1)}.compte button{border:0;background:none;font-weight:400;font-size:var(--t1);padding:var(--e1) var(--e2);white-space:nowrap}
+.coupe{background:var(--brique);color:var(--surb);padding:var(--e2) var(--e4)}
+.btn{display:inline-flex;align-items:center;color:var(--encre);text-decoration:none;position:relative}.btn input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}.btn:has(:focus-visible){outline:3px solid var(--brique)}
+/* Réservé aux administrateurs : le serveur refuse aussi ces écritures. */
+.membre :is([data-a=article],[data-a=importer],[data-a=seuils],[data-a=archiver],[data-v=reglages],nav a[href="#reglages"],[data-s=four] .p,[data-a=four]:not([data-id])){display:none!important}
+@media(max-width:600px){#tete{flex-wrap:wrap}.compte{margin-left:0;width:100%}.compte button:first-child{padding-left:0}#moi{margin-left:auto}}

@@ -1,0 +1,11 @@
+{
+  "name": "gestion-stock",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gestion de stock partagée, avec comptes utilisateurs",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node serveur.js",
+    "test": "node tests/calculs.js && node tests/serveur.js"
+  }
+}

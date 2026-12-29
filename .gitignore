@@ -1,4 +1,9 @@
 # Données de l’entreprise : jamais dans ce dépôt public
+donnees/
+*.db
+*.db-*
+sauvegarde*.json
+mes-*.json
 *.xlsx
 *.xls
 *.csv
