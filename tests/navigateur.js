@@ -1,3 +1,4 @@
+process.exitCode = 1; // remis à 0 seulement quand tout est passé
 // Parcours complet dans un navigateur : installation, compte, import, sortie, temps réel. Demande Playwright.
 const { chromium } = require('playwright'), assert = require('assert'), CAP = process.env.CAPTURES;
 (async () => { const S = await require('./lance')(8132), b = await chromium.launch(), err = [];
@@ -14,7 +15,7 @@ const { chromium } = require('playwright'), assert = require('assert'), CAP = pr
     await mv(B, 'S', '8'); await A.waitForSelector('.pr:has-text("Vanne") .q:has-text("42")'); await mv(A, 'E', '3'); await B.waitForSelector('.pr:has-text("Vanne") .q:has-text("45")');
     await mv(B, 'S', '99'); assert(/que 45/.test(await B.textContent('#dlg .err'))); await B.click('#dlg [data-a=fermer]');
     await vue(A, 'journal'); assert(/Bo/.test(await A.textContent('#corps'))); await cap(A, 'journal'); await vue(A, 'equipe'); await A.waitForSelector('text=2 personnes connectées'); await cap(A, 'equipe');
-    await A.click('#b-comptes'); await A.click('text=Couper l’accès'); await B.waitForSelector('text=Entrez votre identifiant', { timeout: 9000 });
+    await A.click('#b-comptes'); await A.click('text=Couper l’accès'); await B.waitForSelector('text=Entrez votre identifiant', { timeout: 12000 });
     await A.click('dialog[open] [data-x=fermer]'); await S.redemarre(); await vue(A, 'articles'); await A.waitForTimeout(4500); assert(await A.isHidden('.coupe')); await mv(A, 'S', '5'); await A.waitForSelector('.q:has-text("40")'); await A.reload(); await A.waitForSelector('.q:has-text("40")');
-    await A.click('#b-sortir'); await A.waitForSelector('text=Entrez votre identifiant'); assert.deepEqual(err, []); console.log('navigateur ok');
+    await A.click('#b-sortir'); await A.waitForSelector('text=Entrez votre identifiant'); assert.deepEqual(err, []); console.log('navigateur ok'); process.exitCode = 0;
   } finally { await b.close(); await S.fin(); } })().catch(e => { console.error(e); process.exit(1); });

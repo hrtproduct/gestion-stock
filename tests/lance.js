@@ -1,6 +1,8 @@
-// Démarre un vrai serveur sur une base vide et jetable.
+// Démarre l’application dans le moteur de Cloudflare, en local, sur une base vide et jetable.
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
-module.exports = async port => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stock-')); let p, sortie = '';
-  const demarre = () => new Promise((ok, ko) => { sortie = ''; p = spawn(process.execPath, [path.join(__dirname, '../serveur.js')], { env: { ...process.env, PORT: port, DONNEES: dir } }); p.stderr.on('data', b => { if (!/ExperimentalWarning|trace-warnings/.test(b)) process.stderr.write(b); }); p.stdout.on('data', b => { sortie += b; if (sortie.endsWith('\n\n')) ok(); }); p.on('exit', ko); });
-  await demarre(); const arrete = () => new Promise(r => { p.removeAllListeners('exit'); p.on('exit', r); p.kill(); });
-  return { url: 'http://localhost:' + port, code: /installation : (\w+)/.exec(sortie)[1], redemarre: async () => { await arrete(); await demarre(); }, fin: async () => { await arrete(); fs.rmSync(dir, { recursive: true }); } }; };
+module.exports = async port => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stock-')), racine = path.join(__dirname, '..'), url = 'http://localhost:' + port; let p, sortie;
+  const demarre = async () => { sortie = ''; p = spawn(process.execPath, [path.join(racine, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--port', port, '--inspector-port', port + 1000, '--persist-to', dir, '--var', 'CODE_INSTALLATION:Mon-Code-Test', '--show-interactive-dev-session=false'], { cwd: racine, detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } }); for (const f of [p.stdout, p.stderr]) f.on('data', b => { sortie += b; });
+    for (let k = 0; k < 150; k++) { if (p.exitCode !== null) break; try { if ((await fetch(url + '/api/etat')).ok) return; } catch {} await new Promise(r => setTimeout(r, 200)); } throw Error('Pas de démarrage :\n' + sortie); };
+  const arrete = async () => { try { process.kill(-p.pid, 'SIGTERM'); } catch (e) { if (e.code !== 'ESRCH') throw e; }
+    for (let k = 0; k < 60; k++) { await new Promise(r => setTimeout(r, 150)); try { await fetch(url + '/api/etat', { signal: AbortSignal.timeout(500) }); } catch { try { process.kill(-p.pid, 0); } catch { return; } } if (k === 30) try { process.kill(-p.pid, 'SIGKILL'); } catch {} } throw Error('Le serveur ne s’arrête pas'); };
+  await demarre(); return { url, code: 'mon-code-test', journal: () => sortie, redemarre: async () => { await arrete(); await demarre(); }, fin: async () => { await arrete(); fs.rmSync(dir, { recursive: true, force: true }); } }; };

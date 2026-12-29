@@ -17,7 +17,7 @@ const NEUF = 'type="password" autocomplete="new-password" minlength="8" maxlengt
 const memes = v => { if (v.mdp !== v.mdp2) throw { message: 'Les deux mots de passe sont différents.' }; };
 async function depart() {
   let e; try { e = await api('etat'); } catch (x) { $('#vue').innerHTML = `<div class="entree"><h1>Serveur injoignable</h1><p>${esc(x.message)}</p><br><button class="p" id="re">Réessayer</button></div>`; $('#re').onclick = depart; return; }
-  if (!e.installe) return ecran('Première installation', 'Créez le compte administrateur. C’est lui qui créera ensuite les comptes de l’équipe.', champ('code', 'Code d’installation', 'autocomplete="off"', 'Celui que vous avez choisi en créant l’hébergement, ou celui affiché par le serveur.') + champ('nom', 'Votre nom', 'maxlength="60" autocomplete="name"') + champ('identifiant', 'Identifiant', 'maxlength="40" autocapitalize="none" autocomplete="username"', 'Sans espace ni accent, par exemple : sacha.d') + champ('mdp', 'Mot de passe', NEUF, '8 caractères au moins.') + champ('mdp2', 'Mot de passe, encore une fois', NEUF), 'Créer le compte', async v => { memes(v); entre((await api('installer', v)).moi); });
+  if (!e.installe) return ecran('Première installation', 'Créez le compte administrateur. C’est lui qui créera ensuite les comptes de l’équipe.', champ('code', 'Code d’installation', 'autocomplete="off"', 'Celui que vous avez choisi à la mise en ligne.') + champ('nom', 'Votre nom', 'maxlength="60" autocomplete="name"') + champ('identifiant', 'Identifiant', 'maxlength="40" autocapitalize="none" autocomplete="username"', 'Sans espace ni accent, par exemple : sacha.d') + champ('mdp', 'Mot de passe', NEUF, '8 caractères au moins.') + champ('mdp2', 'Mot de passe, encore une fois', NEUF), 'Créer le compte', async v => { memes(v); entre((await api('installer', v)).moi); });
   if (!e.moi) return ecran('Gestion de stock', 'Entrez votre identifiant et votre mot de passe.', champ('identifiant', 'Identifiant', 'autocapitalize="none" autocomplete="username"') + champ('mdp', 'Mot de passe', 'type="password" autocomplete="current-password"'), 'Se connecter', async v => entre((await api('entrer', v)).moi, v.mdp));
   entre(e.moi);
 }
@@ -67,10 +67,10 @@ async function lance() {
   self.SOCLE = { admin: moi.admin, use: async n => ({ db, user, room, downloads })[n] || null };
   const coupe = document.createElement('div'); coupe.className = 'coupe'; coupe.setAttribute('role', 'status'); coupe.hidden = true; coupe.textContent = 'Connexion au serveur perdue. Nouvelle tentative en cours, attendez avant de saisir.'; $('#tete').after(coupe);
   let premier = true, minuteur; (function ecoute() {
-    const s = new EventSource('/api/flux');
-    s.onopen = async () => { clearTimeout(minuteur); try { if (!premier) await charge(); premier = false; coupe.hidden = true; } catch {} };
-    s.onmessage = e => { const m = JSON.parse(e.data); if (m.recharge) return location.reload(); if (m.presence) { pairs = new Set(m.presence); annonce(); } else if (m.tout) { C[m.c] = Object.fromEntries(Object.entries(m.tout).map(([k, data]) => [k, { v: 0, data }])); previens(m.c); } else recois(m); };
-    s.onerror = () => { clearTimeout(minuteur); minuteur = setTimeout(() => { coupe.hidden = false; }, 1500); if (s.readyState === 2) { s.close(); setTimeout(async () => { try { if (!(await api('etat')).moi) return location.reload(); } catch {} ecoute(); }, 3000); } };
+    const s = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/flux'); let vu = Date.now(), pouls;
+    s.onopen = async () => { clearTimeout(minuteur); pouls = setInterval(() => { if (Date.now() - vu > 50e3) s.close(); else s.send('ping'); }, 20e3); try { if (!premier) await charge(); premier = false; coupe.hidden = true; } catch { s.close(); } };
+    s.onmessage = e => { vu = Date.now(); if (e.data === 'pong') return; const m = JSON.parse(e.data); if (m.recharge) return location.reload(); if (m.presence) { pairs = new Set(m.presence); annonce(); } else if (m.tout) { C[m.c] = Object.fromEntries(Object.entries(m.tout).map(([k, data]) => [k, { v: 0, data }])); previens(m.c); } else recois(m); };
+    s.onclose = () => { clearInterval(pouls); clearTimeout(minuteur); minuteur = setTimeout(() => { coupe.hidden = false; }, 2500); setTimeout(async () => { try { if (!(await api('etat')).moi) return location.reload(); } catch {} ecoute(); }, 1500); };
   })();
   const a = document.createElement('script'); a.src = 'app.js'; document.body.append(a);
 }

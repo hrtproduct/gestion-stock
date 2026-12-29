@@ -1,3 +1,4 @@
+process.exitCode = 1; // remis à 0 seulement quand tout est passé
 const assert = require('assert');
 (async () => { const S = await require('./lance')(8131);
   const qui = () => { let c = ''; return async (u, b, h = {}) => { const r = await fetch(S.url + '/api/' + u, { method: b ? 'POST' : 'GET', headers: { cookie: c, ...(b ? { 'content-type': 'application/json' } : {}), ...h }, body: b && JSON.stringify(b) }); const s = r.headers.get('set-cookie'); if (s) c = s.split(';')[0]; return { s: r.status, o: await r.json() }; }; };
@@ -24,11 +25,13 @@ const assert = require('assert');
     for (const m of [{ t: 'S', i: 'a', q: 5, r: 'conso' }, { t: 'E', i: 'a', q: -5, r: 'achat' }, { t: 'E', i: 'a', q: 1, r: 'zero' }, { t: 'Z', i: 'a', q: 1 }]) assert.equal((await B('ecrire', mv({ ['k' + Math.random()]: m }))).s, 400);
     const inv = (await B('ecrire', mv({ i1: { t: 'I', i: 'a', n: 7, q: 999 } }))).o; assert.equal(inv.data.m.i1.q, 5);
     assert.equal((await B('ecrire', { ...art, c: 'connexions' })).s, 400); assert.equal((await B('ecrire', mv({}), { origin: 'http://ailleurs.example' })).s, 403);
-    assert.equal((await fetch(S.url + '/..%2fserveur.js')).status, 404); assert.equal((await fetch(S.url + '/%2e%2e/donnees/stock.db')).status, 404);
+    assert.equal((await fetch(S.url + '/src/serveur.js')).status, 404); assert.equal((await fetch(S.url + '/%2e%2e/.dev.vars')).status, 404);
+    const pg = await fetch(S.url + '/'); assert.equal(pg.status, 200); assert(/default-src/.test(pg.headers.get('content-security-policy')));
+    assert.equal((await A('flux', undefined, { origin: 'http://ailleurs.example' })).s, 403);
     // la base survit à un redémarrage, la session aussi
     await S.redemarre(); assert.equal(Object.keys((await B('tout')).o.journal.j.data.m).length, 4);
     // sauvegarde puis accès coupé
     assert.equal((await A('sauvegarde')).o.format, 'gestion-stock-1'); await A('compte', { id: b.id, actif: false }); assert.equal((await B('tout')).s, 401); assert.equal((await B('entrer', { identifiant: 'bo', mdp: 'nouveau-mdp' })).s, 401);
-    for (let k = 0; k < 7; k++) await X('entrer', { identifiant: 'ad', mdp: 'non' }); assert.equal((await X('entrer', { identifiant: 'ad', mdp: 'motdepasse1' })).s, 429);
-    console.log('serveur ok');
+    const raf = await Promise.all(Array.from({ length: 12 }, () => X('entrer', { identifiant: 'ad', mdp: 'non' }))); assert.equal(raf.filter(x => x.s === 401).length, 6); assert.equal((await X('entrer', { identifiant: 'ad', mdp: 'motdepasse1' })).s, 429);
+    assert(!/Erreur|\[ERROR\]/i.test(S.journal()), S.journal()); console.log('serveur ok'); process.exitCode = 0;
   } finally { await S.fin(); } })().catch(e => { console.error(e); process.exit(1); });
