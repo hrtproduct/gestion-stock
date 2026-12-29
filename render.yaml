@@ -1,0 +1,21 @@
+# Mise en ligne sur Render : https://render.com/deploy?repo=https://github.com/hrtproduct/gestion-stock
+# Sans « plan », Render prend sa plus petite offre payante. L’offre gratuite n’a pas de disque : elle perdrait le stock.
+services:
+  - type: web
+    name: gestion-stock
+    runtime: node
+    region: frankfurt
+    buildCommand: node --version
+    startCommand: node serveur.js
+    healthCheckPath: /api/etat
+    disk:
+      name: donnees
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DONNEES
+        value: /var/data
+      - key: CODE_INSTALLATION
+        sync: false

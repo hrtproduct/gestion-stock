@@ -28,7 +28,8 @@ const nbComptes = () => bd.prepare('SELECT count(*) n FROM comptes').get().n;
 const compte = id => bd.prepare('SELECT * FROM comptes WHERE id=?').get(id);
 const utilisateurs = () => { const o = { navision: { nom: 'Reprise Navision', systeme: true } }; for (const r of bd.prepare('SELECT id,nom,actif FROM comptes').all()) o[r.id] = { nom: r.nom, inactif: !r.actif }; return o; };
 const vueCompte = r => ({ id: r.id, identifiant: r.identifiant, nom: r.nom, admin: !!r.admin, actif: !!r.actif, provisoire: !!r.provisoire });
-let codeInstallation = nbComptes() ? null : crypto.randomBytes(4).toString('hex');
+const codeChoisi = (process.env.CODE_INSTALLATION || '').trim().toLowerCase();
+let codeInstallation = nbComptes() ? null : codeChoisi || crypto.randomBytes(4).toString('hex');
 class Refus extends Error { constructor(code, message, http = 400) { super(message); this.code = code; this.http = http; } }
 const verif = (ok, m, code = 'refus', h = 400) => { if (!ok) throw new Refus(code, m, h); };
 const texte = (x, max, m) => { verif(typeof x === 'string' && x.trim() && x.trim().length <= max, m); return x.trim(); };
@@ -101,12 +102,12 @@ function restaure(s) {
 /* ---------- Requêtes ---------- */
 const corps = (req, max = 2e6) => new Promise((ok, ko) => { const L = []; let n = 0; req.on('data', b => { n += b.length; if (n > max) { ko(new Refus('refus', 'Envoi trop volumineux.', 413)); req.destroy(); } else L.push(b); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(L).toString() || '{}', (k, x) => { if (k === '__proto__' || k === 'constructor' || k === 'prototype') throw 0; return x; })); } catch { ko(new Refus('refus', 'Envoi illisible.')); } }); req.on('error', ko); });
 function repond(req, res, code, o) { let b = Buffer.from(JSON.stringify(o)); res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); if (b.length > 2000 && /gzip/.test(req.headers['accept-encoding'] || '')) { b = zlib.gzipSync(b); res.setHeader('Content-Encoding', 'gzip'); } res.writeHead(code); res.end(b); }
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const tout = () => { const o = { utilisateurs: Object.fromEntries(Object.entries(utilisateurs()).map(([k, d]) => [k, { v: 0, data: d }])) }; for (const c of COLL) o[c] = Object.fromEntries(M[c]); return o; };
 
 const API = {
   'GET /api/etat': (req, res, u) => ({ installe: !codeInstallation, moi: u && vueCompte(u) }),
-  async 'POST /api/installer'(req, res) { verif(codeInstallation, 'L’application est déjà installée.'); freine('install'); const b = await corps(req); if (String(b.code || '').trim().toLowerCase() !== codeInstallation) { rate('install'); throw new Refus('refus', 'Code d’installation incorrect. Il est affiché dans la fenêtre du serveur.'); } const r = await creeCompte({ ...b, admin: true }); codeInstallation = null; ouvreSession(req, res, r.id); return { moi: vueCompte(r) }; },
+  async 'POST /api/installer'(req, res) { verif(codeInstallation, 'L’application est déjà installée.'); freine('install'); const b = await corps(req); if (String(b.code || '').trim().toLowerCase() !== codeInstallation) { rate('install'); throw new Refus('refus', 'Code d’installation incorrect. C’est celui choisi à la création de l’hébergement, ou affiché par le serveur.'); } const r = await creeCompte({ ...b, admin: true }); codeInstallation = null; ouvreSession(req, res, r.id); return { moi: vueCompte(r) }; },
   async 'POST /api/entrer'(req, res) {
     const b = await corps(req), i = String(b.identifiant || '').trim().toLowerCase().slice(0, 60), k = i + '|' + req.socket.remoteAddress; freine(k);
     const r = bd.prepare('SELECT * FROM comptes WHERE identifiant=?').get(i), h = await hache(String(b.mdp || '').slice(0, 200), r?.sel || 'x');
@@ -157,6 +158,6 @@ const serveur = http.createServer(async (req, res) => {
 serveur.listen(PORT, () => {
   console.log(`\nGestion de stock en marche.\n  Sur cet ordinateur : http://localhost:${PORT}`);
   for (const l of Object.values(require('node:os').networkInterfaces()).flat()) if (l.family === 'IPv4' && !l.internal) console.log(`  Pour les collègues  : http://${l.address}:${PORT}`);
-  if (codeInstallation) console.log(`\n  Code d’installation : ${codeInstallation}\n  (à saisir une seule fois, pour créer le compte administrateur)`); console.log('');
+  if (codeInstallation && !codeChoisi) console.log(`\n  Code d’installation : ${codeInstallation}\n  (à saisir une seule fois, pour créer le compte administrateur)`); console.log('');
 });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { bd.close(); process.exit(0); });

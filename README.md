@@ -4,7 +4,20 @@ Application partagée de gestion de stock, en français. Chacun se connecte avec
 
 Un seul programme, aucune dépendance à installer : il faut seulement [Node.js](https://nodejs.org) 22.13 ou plus récent.
 
-## Installer sur un ordinateur de l’entreprise
+## Mettre en ligne (recommandé)
+
+[![Mettre en ligne sur Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/hrtproduct/gestion-stock)
+
+1. Cliquer sur le bouton, puis créer un compte Render. Le serveur et son disque sont payants.
+2. Choisir un code long pour `CODE_INSTALLATION` : il empêche un inconnu de créer le compte administrateur avant vous.
+3. Valider, attendre la fin de l’installation, puis ouvrir l’adresse en `https://` donnée par Render.
+4. Créer le compte administrateur avec ce code. Dans **Comptes**, charger la sauvegarde s’il y en a une, puis créer un compte par personne.
+
+Sur téléphone, ouvrir l’adresse puis choisir « Ajouter à l’écran d’accueil » : l’application a son icône.
+
+Ailleurs que sur Render, un `Dockerfile` est fourni. Il faut le HTTPS, un **disque permanent** monté sur `/donnees` et une seule instance.
+
+## Autre possibilité : un ordinateur de l’entreprise
 
 1. Installer Node.js (version LTS).
 2. Télécharger ce dépôt : bouton **Code**, puis **Download ZIP**, et décompresser le dossier.
@@ -14,10 +27,6 @@ Un seul programme, aucune dépendance à installer : il faut seulement [Node.js]
 6. Les collègues ouvrent l’adresse « Pour les collègues » depuis le même réseau. Si Windows demande une autorisation réseau, accepter pour les réseaux privés.
 
 L’ordinateur doit rester allumé et la fenêtre ouverte. Sur ce réseau, la liaison n’est pas chiffrée : ne pas ouvrir ce port sur Internet.
-
-## Installer sur un hébergeur
-
-Un `Dockerfile` est fourni. Il faut un hébergeur qui offre le HTTPS et un **disque permanent** monté sur `/donnees`, sinon la base est perdue à chaque redémarrage. Le code d’installation s’affiche dans les journaux du serveur. Une seule instance à la fois.
 
 ## Droits
 

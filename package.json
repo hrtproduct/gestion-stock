@@ -6,6 +6,6 @@
   "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node serveur.js",
-    "test": "node tests/calculs.js && node tests/serveur.js"
+    "test": "node tests/calculs.js && node tests/serveur.js && node tests/enligne.js"
   }
 }
