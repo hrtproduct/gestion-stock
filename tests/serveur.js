@@ -29,7 +29,7 @@ const assert = require('assert');
     // sans autorisation : ni entrée, ni inventaire, ni commande, ni annulation du mouvement d’un autre
     const refus = [mv({ z1: { t: 'E', i: 'a', q: 1, r: 'achat' } }), mv({ z2: { t: 'I', i: 'a', n: 3 } }), mv({ z3: { t: 'X', i: 'a', a: 'e1' } }), mv({ z4: { t: 'E', i: 'a', q: 1, r: 'reception' } }), { op: 'set', c: 'commandes', id: 'c1', v: { statut: 'brouillon', lignes: {} } }];
     for (const x of refus) assert.equal((await B('ecrire', x)).s, 403); assert.equal((await A('compte', { id: b.id, droits: ['tout'] })).s, 400); assert.equal((await B('compte', { id: b.id, admin: true })).s, 403);
-    const ad4 = c => ({ op: 'merge', c: 'reglages', id: 'adresses', v: { l: { [c]: 1 } } }); assert.equal((await B('ecrire', ad4('A-01-03-2'))).s, 403); assert.equal((await A('ecrire', ad4('A-01-03-2'))).s, 200); assert.equal((await A('ecrire', ad4('A-01'))).s, 400);
+    const ad4 = c => ({ op: 'merge', c: 'reglages', id: 'adresses', v: { l: { [c]: 1 } } }); assert.equal((await B('ecrire', ad4('A-01-03-2'))).s, 403); assert.equal((await A('ecrire', ad4('A-01-03-2'))).s, 200); assert.equal((await A('ecrire', ad4('A 01'))).s, 400); assert.equal((await A('ecrire', ad4('B-01'))).s, 200);
     await A('compte', { id: b.id, droits: ['inventaire'] }); assert.equal((await B('ecrire', refus[0])).s, 403);
     const inv = (await B('ecrire', mv({ i1: { t: 'I', i: 'a', n: 7, q: 999 } }))).o; assert.equal(inv.data.m.i1.q, 5);
     assert.equal((await B('ecrire', { ...art, c: 'connexions' })).s, 400); assert.equal((await B('ecrire', mv({}), { origin: 'http://ailleurs.example' })).s, 403);

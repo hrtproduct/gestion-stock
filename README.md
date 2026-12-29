@@ -26,7 +26,7 @@ Chacun peut toucher le nom d’un collègue : l’historique repose sur la confi
 
 ## Adresses
 
-Les adresses actuelles, comme `TR2-D6`, restent valables. L’écran **Adresses** crée les nouvelles en 4 parties, allée, rack, emplacement et niveau, une par une ou en série : `A-01-03-2`. On peut ensuite déplacer un article, ou tous ceux d’une adresse.
+Les adresses actuelles, comme `TR2-D6`, restent valables. L’écran **Adresses** crée les nouvelles en 4 parties, allée, rack, emplacement et niveau, une par une ou en série : `A-01-03-2`. On peut s’arrêter avant le niveau, ou écrire une adresse libre sur un article. On peut ensuite déplacer un article, ou tous ceux d’une adresse.
 
 ## Droits
 

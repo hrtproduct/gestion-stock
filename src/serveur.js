@@ -122,7 +122,7 @@ function ecris({ op, c, id, v }, u) {
   if (c === 'journal') return ecrisJournal(id, v, u);
   const old = M[c].get(id)?.data; let n = op === 'set' ? v : fusion(old || {}, v);
   if (c === 'commandes') { peut(u, 'commande'); verif(STATUTS.includes(n.statut) && objet(n.lignes) && Object.entries(n.lignes).every(([i, l]) => ID.test(i) && objet(l) && nombre(l.q) && l.q >= 0), 'Commande non valable.'); n = { ...n, u: old?.u || u.id, d: old?.d || Date.now() }; if (n.statut === 'envoyee' && !old?.envu) Object.assign(n, { envu: u.id, envoi: Date.now() }); }
-  else if (c === 'reglages' && id === 'adresses') { peut(u, 'article'); const L = Object.keys(objet(n.l) ? n.l : {}); verif(objet(n.l) && L.length <= 20000 && L.every(x => /^[A-Z0-9]{1,6}(-[A-Z0-9]{1,6}){3}$/.test(x)), 'Adresse non valable.'); }
+  else if (c === 'reglages' && id === 'adresses') { peut(u, 'article'); const L = Object.keys(objet(n.l) ? n.l : {}); verif(objet(n.l) && L.length <= 20000 && L.every(x => /^[A-Z0-9]{1,6}(-[A-Z0-9]{1,6}){0,3}$/.test(x)), 'Adresse non valable.'); }
   else if (c === 'reglages') verif(u.admin, 'Réservé aux administrateurs.', 'droit', 403); else peut(u, 'article');
   verif(JSON.stringify(n).length < 1e6, 'Document trop volumineux.'); return range(c, id, n);
 }
