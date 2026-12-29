@@ -28,6 +28,10 @@ Le lien de l’équipe contient une clé secrète. Un téléphone qui l’a ouve
 
 Chacun peut toucher le nom d’un collègue : l’historique repose sur la confiance dans l’équipe. En cas de téléphone perdu, « Changer le lien » ferme l’application sur tous les autres appareils. Le code d’installation permet aussi d’ouvrir un nouvel appareil.
 
+## Ranger et imprimer
+
+Dans **Stock**, « Ranger par » met la liste dans l’ordre des noms, des numéros ou des adresses. « Imprimer » sort tous les articles dans l’ordre choisi, avec chaque donnée remplie. Seul l’administrateur imprime les prix, les délais et les seuils.
+
 ## Adresses
 
 Les adresses actuelles, comme `TR2-D6`, restent valables. L’écran **Adresses** crée les nouvelles en 4 parties, allée, rack, emplacement et niveau, une par une ou en série : `A-01-03-2`. On peut s’arrêter avant le niveau, ou écrire une adresse libre sur un article. On peut ensuite déplacer un article, ou tous ceux d’une adresse.
