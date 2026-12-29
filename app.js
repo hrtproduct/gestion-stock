@@ -63,12 +63,12 @@ const ecrisMvts = l => { const o = {}; const ids = l.map(m => { const id = uid8(
 const ETAT = { negatif: 'Stock négatif', rupture: 'Rupture', critique: 'Sous la sécurité', commander: 'À commander', surstock: 'Surstock', dormant: 'Dormant', regler: 'Seuils à régler', ok: 'Correct' };
 const GRAV = Object.keys(ETAT);
 const STC = { brouillon: 'Brouillon', envoyee: 'En attente', partielle: 'Reçue en partie', recue: 'Reçue', soldee: 'Close', annulee: 'Annulée' };
-const MOTIF = { conso: 'Consommation ou vente', resa: 'Sortie d’une quantité réservée', import: 'Aligné sur un fichier', perte: 'Perte, casse', retourf: 'Retour au fournisseur', achat: 'Achat', reception: 'Réception de commande', retour: 'Retour en stock', initial: 'Stock initial', compte: 'Inventaire' };
+const MOTIF = { conso: 'Consommation ou vente', resa: 'Sortie d’une quantité réservée', import: 'Aligné sur un fichier', zero: 'Stock négatif remis à 0', perte: 'Perte, casse', retourf: 'Retour au fournisseur', achat: 'Achat', reception: 'Réception de commande', retour: 'Retour en stock', initial: 'Stock initial', compte: 'Inventaire' };
 const MOTS = { S: ['conso', 'resa', 'perte', 'retourf'], E: ['achat', 'retour', 'initial'] };
 const nomU = id => D.utilisateurs[id]?.nom || 'Utilisateur inconnu';
 const nomF = id => D.fournisseurs[id]?.nom || 'Sans fournisseur';
 const art = id => D.articles[id] || { nom: 'Article inconnu', unite: '' };
-const qu = (q, id) => nb(q) + ' ' + esc(art(id).unite || '');
+const qu = (q, id) => nb(q) + (art(id).unite ? ' ' + esc(art(id).unite) : '');
 const ico = { accueil: '<path d="M12 3v10M12 18v.5M4 21h16"/>', articles: '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>', mv: '<path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/>', commandes: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7zM7 19h.01M17 19h.01"/>', plus: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>' };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ico[k]}</svg>`;
 const actifs = () => Object.keys(D.articles).filter(i => !D.articles[i].archive);
@@ -83,14 +83,17 @@ function jauge(r, id) {
 const CLE = '<p class="cle"><span style="--c:var(--encre)">En stock</span><span style="--c:var(--clair)">Déjà commandé</span><span style="--c:var(--zone)">Zone de sécurité</span><span style="--c:var(--brique)">Point de commande</span></p>';
 const texteArt = i => { const a = art(i); return [a.nom, a.ref, a.refF, a.lieu, a.cat, a.fab, nomF(a.four)].join(' ').toLowerCase(); };
 const trouve = (i, q) => { const t = texteArt(i); return q.split(/\s+/).every(w => t.includes(w)); };
-const ligneArt = (id, fin) => { const r = K.R[id], a = art(id); return `<li><button class="li art" id="a-${esc(id)}" data-a="fiche" data-id="${esc(id)}"><span class="n">${esc(a.nom)}<small>${esc([a.ref, a.lieu, 'classe ' + r.abc].filter(Boolean).join(' · '))}</small></span>${jauge(r, id)}<span class="d"><span class="q">${qu(r.stock, id)}</span>${r.couv !== null && r.couv < 999 ? `<br><small>${plur(Math.floor(r.couv), 'jour')} devant soi</small>` : ''}</span>${fin || `<span class="et ${r.etat}">${ETAT[r.etat]}</span>`}</button></li>`; };
+const ligneArt = (id, fin) => { const r = K.R[id], a = art(id); return `<li><button class="li art" id="a-${esc(id)}" data-a="fiche" data-id="${esc(id)}"><span class="n">${esc(a.nom)}<small>${esc([a.lieu, a.ref].filter(Boolean).join(' · '))}</small></span>${jauge(r, id)}<span class="d"><span class="q">${qu(r.stock, id)}</span>${r.couv !== null && r.couv < 999 ? `<br><small>${plur(Math.floor(r.couv), 'jour')} devant soi</small>` : ''}</span>${fin || `<span class="et ${r.etat}">${ETAT[r.etat]}</span>`}</button></li>`; };
+
+// Écran principal : désignation, adresse, stock, puis Sortie ou Entrée en un geste.
+const lignePrise = id => { const r = K.R[id], a = art(id), e = esc(id); return `<li class="li pr"><button class="ouvre" id="a-${e}" data-a="fiche" data-id="${e}"><span class="n">${esc(a.nom)}</span><small>${esc([a.ref !== a.nom && a.ref, a.four && nomF(a.four)].filter(Boolean).join(' · '))}</small></button><span class="adr"><small>Adresse</small>${esc(a.lieu || 'Non indiquée')}</span><span class="sto"><small>En stock</small><span class="q">${qu(r.stock, id)}</span>${['negatif', 'critique', 'commander'].includes(r.etat) ? `<span class="et ${r.etat}">${ETAT[r.etat]}</span>` : ''}</span><span class="es"><button id="s-${e}" data-a="mouvement" data-t="S" data-i="${e}" aria-label="Sortie de ${esc(a.nom)}"${wr()}>Sortie</button><button id="e-${e}" data-a="mouvement" data-t="E" data-i="${e}" aria-label="Entrée de ${esc(a.nom)}"${wr()}>Entrée</button></span></li>`; };
 
 /* ---------- Vues : coquille fixe (champs) + corps redessiné ---------- */
 const filtre = { tri: 'nom', q: '', etat: '', four: '', jt: '', ju: '', jq: '', jn: 60 };
 const vide = (t, p, b = '') => `<div class="vide"><h2>${t}</h2><p>${p}</p>${b ? `<div class="act">${b}</div>` : ''}</div>`;
 const optF = v => `<option value="">Sans fournisseur</option>` + Object.keys(D.fournisseurs).sort((a, b) => nomF(a).localeCompare(nomF(b), 'fr')).map(f => `<option value="${esc(f)}"${f === v ? ' selected' : ''}>${esc(nomF(f))}</option>`).join('');
 const VUES = {
-  accueil: { nom: 'À traiter', o: 1, corps() {
+  accueil: { nom: 'À traiter', o: 2, corps() {
     const ids = actifs(); if (!ids.length) return `<h1>Votre stock est vide</h1><br>` + vide('Ajoutez vos premiers articles', 'Un par un, ou d’un coup depuis un fichier Excel. Les alertes et les commandes à passer apparaîtront ici.', `<button class="p" data-a="article"${wr()}>Ajouter un article</button><button data-a="importer"${wr()}>Importer un fichier</button>${demo ? '' : '<button class="l" data-a="demo">Voir un exemple rempli</button>'}`);
     const R = K.R, cmd = ids.filter(i => R[i].acmd > 0), par = {};
     for (const i of cmd) (par[art(i).four && D.fournisseurs[art(i).four] ? art(i).four : ''] ||= []).push(i);
@@ -111,13 +114,13 @@ ${bloc('À compter', cpt, 'Dernier comptage trop ancien pour leur classe. Ouvrez
 ${reg.length ? `<section><h2>Seuils à régler</h2><div class="pan"><header style="border:0;padding:0"><p style="flex:1 1 300px">${plur(reg.length, 'article')} sans consommation connue : le stock de sécurité ne peut pas être calculé. Seuls les manques certains sont signalés, quand le réservé dépasse le disponible.</p><button data-a="seuils"${wr()}>Estimer les consommations</button></header></div></section>` : ''}
 ${bloc('Argent immobilisé : ' + eur(imm.reduce((a, i) => a + R[i].valeur, 0)), imm, 'Aucune sortie depuis 90 jours, aucun achat depuis 2 ans, ou bien plus que le niveau cible.')}`; } },
 
-  articles: { nom: 'Articles', o: 2, coque: () => `<div class="tete"><div><h1>Articles</h1></div><div class="act"><button data-a="importer"${wr()}>Importer un fichier</button><button data-a="exporter">Exporter</button><button class="p" data-a="article"${wr()}>Ajouter un article</button></div></div>
-<div class="outils"><input id="fq" type="search" data-f="q" aria-label="Chercher un article" placeholder="Nom, référence, emplacement, marque" value="${esc(filtre.q)}"><select id="fe" data-f="etat" aria-label="Filtrer par état"><option value="">Tous les états</option>${GRAV.map(e => `<option value="${e}"${filtre.etat === e ? ' selected' : ''}>${ETAT[e]}</option>`).join('')}<option value="archive"${filtre.etat === 'archive' ? ' selected' : ''}>Archivés</option></select><select id="ff" data-f="four" aria-label="Filtrer par fournisseur"><option value="">Tous les fournisseurs</option>${optF(filtre.four).replace(/^.*?<\/option>/, '')}</select><select id="fo" data-f="tri" aria-label="Trier"><option value="nom">Par nom</option><option value="lieu"${filtre.tri === 'lieu' ? ' selected' : ''}>Par emplacement</option><option value="valeur"${filtre.tri === 'valeur' ? ' selected' : ''}>Par valeur</option></select></div><div id="corps"></div>`,
+  articles: { nom: 'Articles', o: 1, coque: () => `<div class="tete"><div><h1>Articles</h1></div><div class="act adm"><button data-a="importer"${wr()}>Importer un fichier</button><button data-a="exporter">Exporter</button><button data-a="article"${wr()}>Ajouter un article</button></div></div>
+<div class="outils"><input id="fq" type="search" data-f="q" aria-label="Chercher un article" placeholder="Désignation, adresse ou référence" value="${esc(filtre.q)}"><select id="fe" data-f="etat" aria-label="Filtrer par état"><option value="">Tous les états</option>${GRAV.map(e => `<option value="${e}"${filtre.etat === e ? ' selected' : ''}>${ETAT[e]}</option>`).join('')}<option value="archive"${filtre.etat === 'archive' ? ' selected' : ''}>Archivés</option></select><select id="ff" data-f="four" aria-label="Filtrer par fournisseur"><option value="">Tous les fournisseurs</option>${optF(filtre.four).replace(/^.*?<\/option>/, '')}</select><select id="fo" data-f="tri" aria-label="Trier"><option value="nom">Par désignation</option><option value="lieu"${filtre.tri === 'lieu' ? ' selected' : ''}>Par adresse</option><option value="valeur"${filtre.tri === 'valeur' ? ' selected' : ''}>Par valeur</option></select></div><div id="corps"></div>`,
     corps() {
       const q = filtre.q.trim().toLowerCase(), e = filtre.etat, src = e === 'archive' ? Object.keys(D.articles).filter(i => D.articles[i].archive) : actifs();
       if (!Object.keys(D.articles).length) return vide('Aucun article', 'Un article, c’est ce que vous stockez : une référence, une unité, un fournisseur.');
       const l = src.filter(i => (!q || trouve(i, q)) && (!filtre.four || art(i).four === filtre.four) && (!e || e === 'archive' || K.R[i].etat === e || (e === 'commander' && K.R[i].acmd > 0) || (e === 'dormant' && K.R[i].dormant))).sort((a, b) => filtre.tri === 'valeur' ? K.R[b].valeur - K.R[a].valeur : filtre.tri === 'lieu' ? (art(a).lieu || '~').localeCompare(art(b).lieu || '~', 'fr', { numeric: true }) || tri(a, b) : tri(a, b));
-      return l.length ? `<div class="pan"><p class="s">${plur(l.length, 'article')}, ${eur(l.reduce((a, i) => a + K.R[i].valeur, 0))} en stock</p><ul>${l.slice(0, 300).map(i => ligneArt(i)).join('')}</ul>${l.length > 300 ? '<p class="s">300 premiers affichés : précisez la recherche.</p>' : ''}</div>${CLE}` : vide('Aucun article ne correspond', 'Modifiez la recherche ou le filtre.'); } },
+      return l.length ? `<div class="pan"><p class="s">${plur(l.length, 'article')}</p><ul>${l.slice(0, 200).map(lignePrise).join('')}</ul>${l.length > 200 ? '<p class="s">200 premiers affichés : précisez la recherche.</p>' : ''}</div>` : vide('Aucun article ne correspond', 'Modifiez la recherche ou le filtre.'); } },
 
   commandes: { nom: 'Commandes', o: 4, coque: () => `<div class="tete"><div><h1>Commandes</h1></div><div class="act"><button data-a="fournisseurs">Fournisseurs</button><button class="p" data-a="nouvcde"${wr()}>Créer une commande</button></div></div><div id="corps"></div>`,
     corps() {
@@ -162,7 +165,7 @@ function ligneCde(id) { const c = D.commandes[id], o = K.O[id]; return `<li><but
 
 /* ---------- Affichage ---------- */
 let vueMontee = '', dernier = '';
-const vue = () => { const h = location.hash.slice(1); return VUES[h] ? h : 'accueil'; };
+const vue = () => { const h = location.hash.slice(1); return VUES[h] ? h : actifs().length ? 'articles' : 'accueil'; };
 function dessine() {
   dessineBandeau();
   if (!connecte) return;
@@ -174,7 +177,7 @@ function dessine() {
 }
 function dessineNav(v) {
   const n = actifs().filter(i => K.R[i].acmd > 0).length;
-  const h = Object.entries(VUES).map(([k, x]) => `<a href="#${k}" data-o="${x.o}" class="${x.o > 4 ? 'sec' : ''}"${k === v ? ' aria-current="page"' : ''}>${ico[k] ? svg(k) : ''}${x.nom}${k === 'accueil' && n ? ` <b>${n}</b>` : ''}</a>`).join('') + `<button class="p mv" data-a="mouvement"${wr()}>${svg('mv')}Saisir</button><a href="#" class="plus" data-a="menu"${VUES[v].o > 4 ? ' aria-current="page"' : ''}>${svg('plus')}Plus</a>`;
+  const h = Object.entries(VUES).sort((a, b) => a[1].o - b[1].o).map(([k, x]) => `<a href="#${k}" data-o="${x.o}" class="${x.o > 4 ? 'sec' : ''}"${k === v ? ' aria-current="page"' : ''}>${ico[k] ? svg(k) : ''}${x.nom}${k === 'accueil' && n ? ` <b>${n}</b>` : ''}</a>`).join('') + `<button class="p mv" data-a="mouvement"${wr()}>${svg('mv')}Saisir</button><a href="#" class="plus" data-a="menu"${VUES[v].o > 4 ? ' aria-current="page"' : ''}>${svg('plus')}Plus</a>`;
   const N = $('#nav'); N.hidden = false; if (N.dataset.h !== h) { N.innerHTML = h; N.dataset.h = h; }
 }
 function dessineBandeau() {
@@ -198,10 +201,10 @@ const ch = (n, l, v = '', a = '', aide = '') => `<label for="f-${n}">${l}${aide 
 const nv = x => typeof x === 'number' ? String(x).replace('.', ',') : '';
 const DEC = 'inputmode="decimal"';
 const FEN_ = {
-  menu: () => `<div>${tet('Plus')}<div class="choix">${Object.entries(VUES).filter(([, x]) => x.o > 4).map(([k, x]) => `<button data-a="aller" data-v="${k}">${x.nom}</button>`).join('')}</div></div>`,
+  menu: () => `<div>${tet('Plus')}<div class="choix">${Object.entries(VUES).filter(([, x]) => x.o > 4).map(([k, x]) => `<button data-a="aller" data-v="${k}">${x.nom}</button>`).join('')}<button data-a="article"${wr()}>Ajouter un article</button><button data-a="importer"${wr()}>Importer un fichier</button><button data-a="exporter">Exporter le stock</button></div></div>`,
   mouvement: a => `<form data-s="mouvement" novalidate>${tet('Enregistrer un mouvement')}
 <div class="seg" role="radiogroup" aria-label="Type">${[['S', 'Sortie'], ['E', 'Entrée'], ['I', 'Inventaire']].map(([k, t]) => `<label><input type="radio" name="t" id="f-t${k}" value="${k}"${(a.t || 'S') === k ? ' checked' : ''}>${t}</label>`).join('')}</div>
-<input type="hidden" name="i" id="f-i" value="${esc(a.i || '')}"><div>${ch('rech', 'Article', a.i ? art(a.i).nom : '', 'type="search" placeholder="Nom, référence ou emplacement"')}<div class="choix" id="choix" hidden></div></div>
+<input type="hidden" name="i" id="f-i" value="${esc(a.i || '')}"><div>${ch('rech', 'Article', a.i ? art(a.i).nom : '', 'type="search" placeholder="Désignation, adresse ou référence"')}<div class="choix" id="choix" hidden></div></div>
 <label for="f-q"><span id="lq">Quantité sortie</span><input id="f-q" name="q" ${DEC} autocomplete="off"></label>
 <label for="f-r" id="br">Motif<select id="f-r" name="r"></select></label>
 <div id="bp">${ch('p', 'Prix d’achat unitaire, en €', '', DEC, 'Facultatif. Met à jour le coût moyen.')}</div>
@@ -209,7 +212,7 @@ ${ch('c', 'Commentaire', '', 'maxlength="200"', 'Facultatif : numéro de bon, cl
 <p class="note" id="apercu" aria-live="polite"></p><p class="err" role="alert"></p>
 <div class="pied"><button class="p" name="fin" value="1">Enregistrer</button><button name="fin" value="0">Enregistrer puis saisir un autre</button></div></form>`,
   article: a => { const x = a.id ? art(a.id) : {}, au = x.mode !== 'manuel'; return `<form data-s="article" novalidate>${tet(a.id ? 'Modifier l’article' : 'Ajouter un article')}
-<div class="gr">${ch('nom', 'Nom', x.nom, 'required maxlength="120"').replace('<label', '<label class="w"')}${ch('ref', 'Référence', x.ref, 'maxlength="60"')}${ch('refF', 'Référence fournisseur', x.refF, 'maxlength="60"')}${ch('unite', 'Unité', x.unite || 'pièces', 'maxlength="20"')}${ch('lieu', 'Emplacement', x.lieu, 'maxlength="60"')}<label for="f-four">Fournisseur<select id="f-four" name="four">${optF(x.four)}<option value="+">Nouveau fournisseur…</option></select></label>
+<div class="gr">${ch('nom', 'Désignation', x.nom, 'required maxlength="120"').replace('<label', '<label class="w"')}${ch('ref', 'Référence', x.ref, 'maxlength="60"')}${ch('refF', 'Référence fournisseur', x.refF, 'maxlength="60"')}${ch('unite', 'Unité', x.unite || 'pièces', 'maxlength="20"')}${ch('lieu', 'Adresse', x.lieu, 'maxlength="60"')}<label for="f-four">Fournisseur<select id="f-four" name="four">${optF(x.four)}<option value="+">Nouveau fournisseur…</option></select></label>
 <div id="bnf" class="w" hidden>${ch('nfour', 'Nom du nouveau fournisseur', '', 'maxlength="80"')}</div>
 ${ch('prix', 'Prix d’achat unitaire, en €', nv(x.prix), DEC)}${ch('lot', 'Conditionnement', nv(x.lot), DEC, 'Vendu par combien ? Laisser vide pour 1.')}${ch('reserve', 'Réservé pour des chantiers', a.id && K.R[a.id].reserve ? nv(K.R[a.id].reserve) : '', DEC, 'Quantité promise, pas encore sortie.')}${a.id ? '' : ch('stock', 'Quantité en stock aujourd’hui', '', DEC)}</div>
 <fieldset><legend>Seuils d’alerte</legend><div class="seg"><label><input type="radio" name="mode" id="f-ma" value="auto"${au ? ' checked' : ''}>Calculés</label><label><input type="radio" name="mode" id="f-mm" value="manuel"${au ? '' : ' checked'}>Fixés à la main</label></div>
@@ -218,7 +221,7 @@ ${ch('prix', 'Prix d’achat unitaire, en €', nv(x.prix), DEC)}${ch('lot', 'Co
 <p class="err" role="alert"></p><div class="pied"><button class="p">${a.id ? 'Enregistrer les modifications' : 'Ajouter l’article'}</button>${a.id ? `<button type="button" data-a="archiver" data-id="${esc(a.id)}">${x.archive ? 'Réactiver' : 'Archiver'}</button>` : ''}</div></form>`; },
   fiche: a => { const i = a.id, x = art(i), r = K.R[i]; if (!r) return `<div>${tet('Article introuvable')}</div>`; const l = mvts.filter(m => m.i === i && m.t !== 'X').sort((p, q) => q.d - p.d);
     const cd = Object.values(K.O).filter(o => o.ouverte && o.lignes.some(z => z.i === i && z.reste));
-    return `<div>${tet(esc(x.nom))}<p class="s">${esc([x.ref, x.refF && 'réf. fournisseur ' + x.refF, x.lieu, nomF(x.four), x.fab, x.cat, 'classe ' + r.abc].filter(Boolean).join(' · '))}</p>
+    return `<div>${tet(esc(x.nom))}<p class="s">${esc([x.lieu && 'Adresse ' + x.lieu, x.ref, x.refF && 'réf. fournisseur ' + x.refF, nomF(x.four), x.fab, x.cat, 'classe ' + r.abc].filter(Boolean).join(' · '))}</p>
 <div><span class="et ${r.etat}">${ETAT[r.etat]}</span> <strong class="q">${qu(r.stock, i)} en stock</strong></div>${r.regle ? `<div>${jauge(r, i)}${CLE}</div>` : ''}
 <dl class="ch"><div><dt>Sécurité</dt><dd>${nb(r.ss)}</dd></div><div><dt>Point de commande</dt><dd>${nb(r.rop)}</dd></div><div><dt>Niveau cible</dt><dd>${nb(r.cible)}</dd></div><div><dt>Déjà commandé</dt><dd>${nb(r.encours)}</dd></div><div><dt>Réservé</dt><dd>${nb(r.reserve)}</dd></div><div><dt>Coût moyen</dt><dd>${eur(r.pmp)}</dd></div><div><dt>Valeur</dt><dd>${eur(r.valeur)}</dd></div></dl>
 ${x.dachat || x.hors ? `<p class="s">${[x.dachat && 'Dernier achat Navision : ' + dj(x.dachat), x.hors && 'Hors magasin selon Navision : ' + nb(x.hors), x.pcat && 'Prix catalogue : ' + eur(x.pcat)].filter(Boolean).join(' · ')}</p>` : ''}<p class="note">${x.mode === 'manuel' ? 'Seuils fixés à la main.' : r.regle ? `Demande : ${nb(r.d)} par jour (${r.source === 'historique' ? 'sorties des ' + r.jours + ' derniers jours' : 'votre estimation'}), écart-type ${nb(r.sd)}. Délai : ${nb(r.L)} jours, plus ou moins ${nb(r.eL)}${r.rv ? ', et ' + nb(r.rv) + ' jours entre deux commandes' : ''}. Service visé : ${nb(r.svc)} %, soit z = ${nb(r.z, 3)}.<br>Sécurité = ${nb(r.z, 3)} × √(${nb(r.L + r.rv)} × ${nb(r.sd)}² + ${nb(r.d)}² × ${nb(r.eL)}²) = ${nb(r.ss)}, arrondi au-dessus.` : 'Pas encore de seuils : indiquez une consommation mensuelle estimée, ou fixez-les à la main.'}${r.acmd ? `<br><strong>À commander : ${qu(r.acmd, i)}.</strong>` : ''}</p>
@@ -262,15 +265,15 @@ function adapte(neuf) {
 function apercu() {
   if (F?.kind !== 'mouvement') return; const a = $('#apercu'), i = V('i'), q = num(V('q')), t = V('t'), r = K.R[i];
   if (!r) { a.textContent = 'Choisissez un article pour voir son stock.'; return; }
-  const u = ' ' + (art(i).unite || ''); if (q === null || q < 0) { a.textContent = 'En stock : ' + nb(r.stock) + u; return; }
+  const u = art(i).unite ? ' ' + art(i).unite : '', ou = art(i).lieu ? `Adresse ${art(i).lieu}. ` : ''; if (q === null || q < 0) { a.textContent = ou + 'En stock : ' + nb(r.stock) + u; return; }
   const ap = Calc.net(t === 'I' ? q : r.stock + (t === 'E' ? q : -q));
-  a.textContent = t === 'I' ? `Attendu ${nb(r.stock)}, compté ${nb(q)} : écart de ${nb(ap - r.stock)}${u}.` : `Stock : ${nb(r.stock)} → ${nb(ap)}${u}.` + (ap < 0 ? ' Impossible : il n’y en a pas assez.' : r.regle && ap <= r.ss ? ' Sous le stock de sécurité.' : r.regle && ap + r.encours <= r.rop ? ' Point de commande atteint.' : '');
+  a.textContent = ou + (t === 'I' ? `Attendu ${nb(r.stock)}, compté ${nb(q)} : écart de ${nb(ap - r.stock)}${u}.` : `Stock : ${nb(r.stock)} → ${nb(ap)}${u}.` + (ap < 0 ? ' Impossible : il n’y en a pas assez.' : r.regle && ap <= r.ss ? ' Sous le stock de sécurité.' : r.regle && ap + r.encours <= r.rop ? ' Point de commande atteint.' : ''));
 }
 function cherche() {
   const q = V('rech').trim().toLowerCase(), z = $('#choix'); if (!z) return; const deja = F.kind === 'commande' ? [...dlg.querySelectorAll('[data-lg]')].map(e => e.dataset.lg) : [];
   const four = F.kind === 'commande' ? D.commandes[F.arg.id]?.four : null;
   const l = actifs().filter(i => !deja.includes(i) && trouve(i, q)).sort((a, b) => (four ? (art(b).four === four) - (art(a).four === four) : 0) || tri(a, b)).slice(0, 6);
-  z.hidden = false; z.innerHTML = l.map(i => `<button type="button" data-a="choisir" data-id="${esc(i)}"><span>${esc(art(i).nom)} <small>${esc([art(i).refF || art(i).ref, art(i).lieu].filter(Boolean).join(' · '))}</small></span><span>${qu(K.R[i].stock, i)}</span></button>`).join('') || '<p class="s" style="padding:12px">Aucun article trouvé.</p>';
+  z.hidden = false; z.innerHTML = l.map(i => `<button type="button" data-a="choisir" data-id="${esc(i)}"><span>${esc(art(i).nom)} <small>${esc([art(i).lieu, art(i).refF || art(i).ref].filter(Boolean).join(' · '))}</small></span><span>${qu(K.R[i].stock, i)}</span></button>`).join('') || '<p class="s" style="padding:12px">Aucun article trouvé.</p>';
 }
 dlg.addEventListener('input', e => { if (e.target.name === 'rech') { if (F.kind === 'mouvement') $('#f-i').value = ''; cherche(); } adapte(); apercu(); if (F?.kind === 'importer' && e.target.name === 'txt') { const p = lisTableau(e.target.value); $('#apercu').textContent = p.erreur || `${plur(p.l.length, 'article')} prêt${p.l.length > 1 ? 's' : ''} à importer.` + (p.saut ? ` ${plur(p.saut, 'ligne')} sans nom : ignorée${p.saut > 1 ? 's' : ''}.` : ''); } });
 dlg.addEventListener('change', e => { if (e.target.id === 'f-fic' && e.target.files[0]) garde(async () => {
@@ -337,7 +340,7 @@ const ENV = {
     ferme(); if (fin === '0') ouvre('mouvement', { t }); toast(msg, ['Annuler', () => garde(async () => { for (let k = 0; k < 40 && !mvts.some(x => x.id === id); k++) { await pause(50); donnees(); } await annule(id); toast('Mouvement annulé.'); })]);
   },
   async article() {
-    const id = F.arg.id, nom = V('nom').trim(), ref = V('ref').trim(); oblige(nom, 'Donnez un nom à l’article.');
+    const id = F.arg.id, nom = V('nom').trim(), ref = V('ref').trim(); oblige(nom, 'Indiquez la désignation de l’article.');
     oblige(!ref || !Object.keys(D.articles).some(x => x !== id && (art(x).ref || '').toLowerCase() === ref.toLowerCase()), 'Cette référence existe déjà.'); 
     const rsv = pos('reserve', 'Réservé') || 0, x = { nom, ref, refF: V('refF').trim(), unite: V('unite').trim(), lieu: V('lieu').trim(), mode: V('mode'), prix: pos('prix', 'Prix'), lot: pos('lot', 'Conditionnement', false), consoMois: pos('consoMois', 'Consommation'), svc: num(V('svc')), delai: pos('delai', 'Délai'), ecart: pos('ecart', 'Écart du délai'), ss: pos('ss', 'Stock de sécurité'), mini: pos('mini', 'Commander à partir de'), maxi: pos('maxi', 'Recompléter jusqu’à') };
     if (x.mode === 'manuel') { oblige(x.mini !== null && x.maxi !== null, 'Indiquez à partir de quand commander, et jusqu’à combien recompléter.'); oblige(x.maxi > x.mini && x.mini >= (x.ss || 0), 'L’ordre attendu est : sécurité, puis seuil de commande, puis niveau à recompléter.'); }
