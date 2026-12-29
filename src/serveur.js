@@ -44,9 +44,8 @@ const empreinte = j => crypto.createHash('sha256').update(j).digest('hex');
 const nbComptes = () => bd.prepare('SELECT count(*) n FROM comptes').get().n;
 const compte = id => bd.prepare('SELECT * FROM comptes WHERE id=?').get(id);
 const utilisateurs = () => { const o = { navision: { nom: 'Reprise Navision', systeme: true } }; for (const r of bd.prepare('SELECT id,nom,actif FROM comptes').all()) o[r.id] = { nom: r.nom, inactif: !r.actif }; return o; };
-// Tout le monde peut sortir du stock. Le reste s’accorde personne par personne ; un administrateur a tout.
-const DROITS = ['entree', 'inventaire', 'commande', 'article'], droitsDe = r => r.admin ? DROITS : JSON.parse(r.droits || '[]');
-const droitsValides = l => { verif(Array.isArray(l) && l.every(x => DROITS.includes(x)), 'Autorisation inconnue.'); return JSON.stringify([...new Set(l)]); };
+// Tout le monde fait les sorties, les entrées, le comptage et les adresses ; un administrateur a tout.
+const DROITS = ['entree', 'inventaire', 'commande', 'article'], droitsDe = r => r.admin ? DROITS : ['entree', 'inventaire'];
 const peut = (u, d) => verif(droitsDe(u).includes(d), 'Vous n’avez pas cette autorisation. Demandez à un administrateur.', 'droit', 403);
 const vueCompte = r => ({ id: r.id, mdp: !!r.hash, nom: r.nom, droits: droitsDe(r), admin: !!r.admin, actif: !!r.actif, provisoire: !!r.provisoire });
 const code = (env.CODE_INSTALLATION || '').trim().toLowerCase();
@@ -117,13 +116,15 @@ function ecrisJournal(doc, v, u) {
   return range('journal', doc, { m: { ...(M.journal.get(doc)?.data.m), ...neuf } });
 }
 const STATUTS = ['brouillon', 'envoyee', 'soldee', 'annulee'];
+// Changer l’adresse d’articles qui existent, et rien d’autre : ouvert à tous.
+const queAdresse = (v, old) => objet(old) && Object.keys(v).join() === 'm' && objet(v.m) && Object.entries(v.m).every(([i, a]) => Object.hasOwn(old.m, i) && objet(a) && Object.keys(a).join() === 'lieu' && typeof a.lieu === 'string' && a.lieu.length <= 60);
 function ecris({ op, c, id, v }, u) {
   verif(['set', 'merge'].includes(op) && M[c] && c !== 'connexions' && typeof id === 'string' && ID.test(id) && objet(v), 'Écriture non valable.');
   if (c === 'journal') return ecrisJournal(id, v, u);
   const old = M[c].get(id)?.data; let n = op === 'set' ? v : fusion(old || {}, v);
   if (c === 'commandes') { peut(u, 'commande'); verif(STATUTS.includes(n.statut) && objet(n.lignes) && Object.entries(n.lignes).every(([i, l]) => ID.test(i) && objet(l) && nombre(l.q) && l.q >= 0), 'Commande non valable.'); n = { ...n, u: old?.u || u.id, d: old?.d || Date.now() }; if (n.statut === 'envoyee' && !old?.envu) Object.assign(n, { envu: u.id, envoi: Date.now() }); }
-  else if (c === 'reglages' && id === 'adresses') { peut(u, 'article'); const L = Object.keys(objet(n.l) ? n.l : {}); verif(objet(n.l) && L.length <= 20000 && L.every(x => /^[A-Z0-9]{1,6}(-[A-Z0-9]{1,6}){0,3}$/.test(x)), 'Adresse non valable.'); }
-  else if (c === 'reglages') verif(u.admin, 'Réservé aux administrateurs.', 'droit', 403); else peut(u, 'article');
+  else if (c === 'reglages' && id === 'adresses') { const L = Object.keys(objet(n.l) ? n.l : {}); verif(objet(n.l) && L.length <= 20000 && L.every(x => /^[A-Z0-9]{1,6}(-[A-Z0-9]{1,6}){0,3}$/.test(x)), 'Adresse non valable.'); }
+  else if (c === 'reglages') verif(u.admin, 'Réservé aux administrateurs.', 'droit', 403); else if (!(c === 'articles' && op === 'merge' && queAdresse(v, old))) peut(u, 'article');
   verif(JSON.stringify(n).length < 1e6, 'Document trop volumineux.'); return range(c, id, n);
 }
 function restaure(s) {
@@ -175,7 +176,7 @@ async function corps({ req }, max = 2e6) {
 const tout = () => { const o = { utilisateurs: Object.fromEntries(Object.entries(utilisateurs()).map(([k, d]) => [k, { v: 0, data: d }])) }; for (const c of COLL) o[c] = Object.fromEntries(M[c]); return o; };
 
 const API = {
-  'GET /api/etat'(req, res, u) { const poste = posteConnu(req); return { installe: nbComptes() > 0, moi: u && vueCompte(u), poste, noms: poste && !u ? bd.prepare('SELECT * FROM comptes WHERE actif=1').all().map(x => ({ id: x.id, nom: x.nom, mdp: !!x.hash })) : [] }; },
+  'GET /api/etat'(req, res, u) { const poste = posteConnu(req); return { installe: nbComptes() > 0, moi: u && vueCompte(u), poste, noms: poste ? bd.prepare('SELECT * FROM comptes WHERE actif=1').all().map(x => ({ id: x.id, nom: x.nom, mdp: !!x.hash })) : [] }; },
   async 'POST /api/poste'(req, res) {
     const b = await corps(req), x = String(b.cle || '').trim().toLowerCase(), k = 'poste|' + req.ip; freine(k, 12); freine('poste', 200); verif(nbComptes(), 'L’application n’est pas encore installée.');
     // Le code d’installation ouvre aussi : l’administrateur qui a perdu le lien peut toujours revenir.
@@ -214,7 +215,6 @@ const ADMIN = {
     if (b.mdp !== undefined) { verif(r.admin || b.admin === true, 'Seul un administrateur a un mot de passe.'); mdpValide(b.mdp); const sel = crypto.randomBytes(16).toString('hex'); bd.prepare('UPDATE comptes SET sel=?,hash=?,provisoire=1 WHERE id=?').run(sel, await hache(b.mdp, sel), r.id); deconnecte(r.id); }
     if (typeof b.actif === 'boolean') { bd.prepare('UPDATE comptes SET actif=? WHERE id=?').run(b.actif ? 1 : 0, r.id); if (!b.actif) deconnecte(r.id); }
     if (typeof b.admin === 'boolean') { verif(!b.admin || compte(r.id).hash, 'Un administrateur doit avoir un mot de passe.'); if (!b.admin) bd.prepare('UPDATE comptes SET sel=NULL,hash=NULL,provisoire=0 WHERE id=?').run(r.id); bd.prepare('UPDATE comptes SET admin=? WHERE id=?').run(b.admin ? 1 : 0, r.id); recharge(r.id); }
-    if (b.droits !== undefined) { bd.prepare('UPDATE comptes SET droits=? WHERE id=?').run(droitsValides(b.droits), r.id); recharge(r.id); }
     diffuse({ c: 'utilisateurs', tout: utilisateurs() }); return vueCompte(compte(r.id));
   },
   'GET /api/alertes': () => vueMail(),

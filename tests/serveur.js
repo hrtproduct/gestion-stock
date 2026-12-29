@@ -26,11 +26,10 @@ const assert = require('assert');
     // deux sorties simultanées de 4 sur un stock de 6 : une seule passe
     const z = await Promise.all([A('ecrire', mv({ p1: { t: 'S', i: 'a', q: -4, r: 'conso' } })), B('ecrire', mv({ p2: { t: 'S', i: 'a', q: -4, r: 'conso' } }))]); assert.deepEqual(z.map(x => x.s).sort(), [200, 409]);
     for (const m of [{ t: 'S', i: 'a', q: 5, r: 'conso' }, { t: 'E', i: 'a', q: -5, r: 'achat' }, { t: 'E', i: 'a', q: 1, r: 'zero' }, { t: 'Z', i: 'a', q: 1 }]) assert([400, 403].includes((await B('ecrire', mv({ ['k' + Math.random()]: m }))).s));
-    // sans autorisation : ni entrée, ni inventaire, ni commande, ni annulation du mouvement d’un autre
-    const refus = [mv({ z1: { t: 'E', i: 'a', q: 1, r: 'achat' } }), mv({ z2: { t: 'I', i: 'a', n: 3 } }), mv({ z3: { t: 'X', i: 'a', a: 'e1' } }), mv({ z4: { t: 'E', i: 'a', q: 1, r: 'reception' } }), { op: 'set', c: 'commandes', id: 'c1', v: { statut: 'brouillon', lignes: {} } }];
-    for (const x of refus) assert.equal((await B('ecrire', x)).s, 403); assert.equal((await A('compte', { id: b.id, droits: ['tout'] })).s, 400); assert.equal((await B('compte', { id: b.id, admin: true })).s, 403);
-    const ad4 = c => ({ op: 'merge', c: 'reglages', id: 'adresses', v: { l: { [c]: 1 } } }); assert.equal((await B('ecrire', ad4('A-01-03-2'))).s, 403); assert.equal((await A('ecrire', ad4('A-01-03-2'))).s, 200); assert.equal((await A('ecrire', ad4('A 01'))).s, 400); assert.equal((await A('ecrire', ad4('B-01'))).s, 200);
-    await A('compte', { id: b.id, droits: ['inventaire'] }); assert.equal((await B('ecrire', refus[0])).s, 403);
+    // tout le monde change une adresse, et rien d’autre sur un article ; ni commande, ni réglage, ni stock initial, ni compte
+    const lieu = x => ({ ...art, v: { m: { a: { lieu: 'B2', ...x } } } }); assert.equal((await B('ecrire', lieu())).s, 200); for (const x of [lieu({ nom: 'Autre' }), { ...lieu(), v: { m: { neuf: { lieu: 'B2' } } } }, { ...lieu(), op: 'set' }, { ...lieu(), v: { m: { a: { lieu: 'B2' } }, z: 1 } }, mv({ z1: { t: 'E', i: 'a', q: 1, r: 'initial' } }), { op: 'set', c: 'commandes', id: 'c1', v: { statut: 'brouillon', lignes: {} } }, { op: 'merge', c: 'reglages', id: 'general', v: { delai: 1 } }]) assert.equal((await B('ecrire', x)).s, 403);
+    assert.equal((await A('tout')).o.articles.lot1.data.m.a.nom, 'Vanne'); assert.equal((await B('compte', { id: b.id, admin: true })).s, 403);
+    const ad4 = c => ({ op: 'merge', c: 'reglages', id: 'adresses', v: { l: { [c]: 1 } } }); assert.equal((await B('ecrire', ad4('A-01-03-2'))).s, 200); assert.equal((await A('ecrire', ad4('A 01'))).s, 400); assert.equal((await A('ecrire', ad4('B-01'))).s, 200);
     const inv = (await B('ecrire', mv({ i1: { t: 'I', i: 'a', n: 7, q: 999 } }))).o; assert.equal(inv.data.m.i1.q, 5);
     assert.equal((await B('ecrire', { ...art, c: 'connexions' })).s, 400); assert.equal((await B('ecrire', mv({}), { origin: 'http://ailleurs.example' })).s, 403);
     assert.equal((await fetch(S.url + '/src/serveur.js')).status, 404); assert.equal((await fetch(S.url + '/%2e%2e/.dev.vars')).status, 404);

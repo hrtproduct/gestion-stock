@@ -1,6 +1,6 @@
 # Gestion de stock
 
-Application web partagée, en français. Chacun l’ouvre depuis son téléphone, touche son nom, cherche un article par sa désignation, voit son adresse et enregistre une sortie ou une entrée. L’historique garde la personne, la date et la quantité.
+Application web partagée, en français. Chacun l’ouvre depuis son téléphone, choisit Utilisateur, Administrateur ou Inventaire, cherche un article par sa désignation, voit son adresse et enregistre une sortie ou une entrée. L’historique garde la personne, la date et la quantité.
 
 Elle tourne sur l’offre gratuite de Cloudflare : aucun ordinateur à laisser allumé.
 
@@ -20,7 +20,7 @@ Si une limite quotidienne de l’offre gratuite est dépassée, l’application 
 
 ## Entrer sans mot de passe
 
-Le lien de l’équipe contient une clé secrète. Un téléphone qui l’a ouvert une fois affiche ensuite la liste des noms : il suffit de toucher le sien. Sans ce lien, l’adresse seule ne montre rien, ni noms ni stock. Un administrateur a en plus un mot de passe, car il peut tout modifier.
+Le lien de l’équipe contient une clé secrète. Un téléphone qui l’a ouvert une fois affiche ensuite la première page. La première fois, on touche aussi son nom, et l’appareil s’en souvient : l’historique sait ainsi qui a fait quoi. Sans ce lien, l’adresse seule ne montre rien, ni noms ni stock. Un administrateur a en plus un mot de passe, car il peut tout modifier.
 
 Chacun peut toucher le nom d’un collègue : l’historique repose sur la confiance dans l’équipe. En cas de téléphone perdu, « Changer le lien » ferme l’application sur tous les autres appareils. Le code d’installation permet aussi d’ouvrir un nouvel appareil.
 
@@ -30,13 +30,17 @@ Les adresses actuelles, comme `TR2-D6`, restent valables. L’écran **Adresses*
 
 ## Droits
 
-Un **utilisateur** cherche un article et fait des sorties, avec un panier. Un **administrateur** fait aussi les entrées, l’inventaire, les commandes, les articles et les adresses.
+La première page propose trois entrées :
+
+- **Utilisateur** : chercher un article et faire des sorties, avec un panier ;
+- **Administrateur**, avec mot de passe : tout, dont les commandes, les articles, les comptes et les réglages ;
+- **Inventaire**, ouvert à tous : entrées, sorties, comptage, et changement d’adresse.
 
 Dans **Inventaire**, on cherche une adresse et on écrit la quantité vue au rayon : l’application calcule l’écart. On peut aussi y changer l’adresse d’un article.
 
 Un administrateur a tous les droits, plus les comptes, les réglages et les sauvegardes. Le serveur vérifie chaque droit, fixe lui-même l’auteur et l’heure, et refuse une sortie supérieure au stock, sauf si la personne confirme qu’il en restait au rayon.
 
-Dans ce cas le stock s’arrête à 0, l’article passe « À recompter », et les personnes qui peuvent corriger le stock sont prévenues par une fenêtre à l’ouverture de l’application. Un comptage efface le signal.
+Dans ce cas le stock s’arrête à 0, l’article passe « À recompter », et une fenêtre prévient à l’ouverture d’Administrateur ou d’Inventaire. Un comptage efface le signal.
 
 ## Alertes
 

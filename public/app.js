@@ -146,15 +146,15 @@ const SOC = (k, t, c = '') => `<button type="button" id="b-${k.toLowerCase()}" c
 /* Inventaire : on part de l’adresse, on écrit ce qu’on voit. L’écart fait l’entrée ou la sortie. */
 const compte = {}, ecritLe = {};
 const quoiInv = i => { const q = compte[i], s = K.R[i].stock; return q === undefined || q === s ? ['C’est juste', ''] : q === null ? ['Enregistrer', 'Écrivez la quantité.'] : [`Enregistrer ${nb(q)}`, `Écart : ${q > s ? '+' : '−'}${nb(Math.abs(Calc.net(q - s)))}`]; };
-const ligneInv = i => { const e = esc(i), a = art(i), r = K.R[i], q = compte[i] === undefined ? r.stock : compte[i], [b, x] = quoiInv(i); return `<li class="iv"><div><a class="ouvre" id="a-${e}" href="${lien(i)}"><span class="n">${esc(a.nom)}</span>${numero(a)}</a><small>Stock affiché : <strong>${qu(r.stock, i)}</strong></small>${r.verif ? `<span class="et bientot">À recompter</span>` : r.compte === Calc.jour(Date.now()) && ecritLe[i] ? '<span class="et ok">Compté</span>' : ''}</div>
+const ligneInv = i => { const e = esc(i), a = art(i), r = K.R[i], q = compte[i] === undefined ? r.stock : compte[i], [b, x] = quoiInv(i); return `<li class="iv"><div><a class="ouvre" id="a-${e}" href="${lien(i)}"><span class="n">${esc(a.nom)}</span>${numero(a)}</a><small>Stock affiché : <strong>${qu(r.stock, i)}</strong></small>${r.verif ? `<span class="et bientot">À recompter</span>` : ecritLe[i] ? `<span class="vu"><span class="et ok">Compté : ${nb(ecritLe[i].n)}</span>${ecritLe[i].id ? `<button class="l" id="iz-${e}" data-a="ivannule" data-i="${e}" aria-label="Annuler le comptage de ${esc(a.nom)}"${wr()}>Annuler</button>` : ''}</span>` : ''}</div>
 <div class="cpt" role="group" aria-label="Quantité comptée, ${esc(a.nom)}"><b>J’en vois</b><button type="button" id="im-${e}" data-a="ivpas" data-n="-1" data-i="${e}" aria-label="Un de moins">−</button><input id="iq-${e}" data-iv="${e}" inputmode="decimal" autocomplete="off" aria-label="Quantité comptée" value="${nv(q)}"><button type="button" id="ip-${e}" data-a="ivpas" data-n="1" data-i="${e}" aria-label="Un de plus">+</button></div>
 <div class="act"><span class="s" id="ix-${e}">${x}</span><button class="${x ? 'p' : ''}" id="ib-${e}" data-a="compter" data-i="${e}"${wr()}>${b}</button><button class="l" id="il-${e}" data-a="lieu" data-i="${e}" aria-label="Changer l’adresse de ${esc(a.nom)}"${wr()}>Changer l’adresse</button></div></li>`; };
 const majInv = i => { const [b, x] = quoiInv(i), z = document.getElementById('ib-' + i); if (!z) return; z.textContent = b; z.classList.toggle('p', !!x); document.getElementById('ix-' + i).textContent = x; };
 const VUES = {
   inventaire: { nom: 'Inventaire', o: .5, si: 'inventaire', coque: () => `${titre('Inventaire', '', 'Allez au rayon, écrivez la quantité que vous voyez.')}
-<div class="cherche"><label for="iq">Chercher une adresse ou un article<small>Par exemple : TR2-D6</small><input id="iq" type="search" data-f="iq" autocomplete="off" enterkeyhint="search" value="${esc(filtre.iq)}"></label></div><div id="corps"></div>`,
+<div class="cherche"><label for="iq">Chercher une adresse ou un article<small>Par exemple : TR2-D6</small><input id="iq" type="search" data-f="iq" autocomplete="off" enterkeyhint="search" value="${esc(filtre.iq)}"></label></div><p id="ivs" class="cache" role="status"></p><div id="corps"></div>`,
     corps() {
-      const q = filtre.iq.trim(), av = aVerifier(), base = filtre.iv ? av : actifs(), deb = serre(q);
+      const q = filtre.iq.trim(), av = aVerifier(), base = filtre.iv ? actifs().filter(i => K.R[i].verif || ecritLe[i]) : actifs(), deb = serre(q);
       // L’adresse d’abord : « TR2-D6 » montre ce rayon, pas un article dont le nom y ressemble.
       const parLieu = q ? base.filter(i => texteArt(i, 'lieu').startsWith(deb)) : base, l = (deb && parLieu.length ? parLieu : base.filter(i => trouve(i, q))).sort((a, b) => parAdr(art(a).lieu || '~', art(b).lieu || '~') || tri(a, b));
       const p = av.length || filtre.iv ? `<div class="puces"><button data-a="ivf" data-k="" aria-pressed="${!filtre.iv}">Tous</button><button data-a="ivf" data-k="1" aria-pressed="${!!filtre.iv}">À recompter ${nb(av.length)}</button></div>` : '';
@@ -188,7 +188,7 @@ const VUES = {
   article: { nom: 'Article', de: 'articles', corps(i) {
     const x = D.articles[i], r = K.R[i], ret = '<a class="retour" href="#articles" data-a="retour">‹ Retour au stock</a>'; if (!x || !r) return ret + vide('Article introuvable', 'Il a peut-être été supprimé.', '', 'h1');
     const l = mvts.filter(m => m.i === i && m.t !== 'X').sort((p, q) => q.d - p.d), gere = peut('commande') || peut('article'), cd = Object.values(K.O).filter(o => o.ouverte && o.lignes.some(z => z.i === i && z.reste));
-    const autres = `${peut('inventaire') ? `<button data-a="mouvement" data-i="${esc(i)}" data-t="I"${wr()}>Corriger le stock</button>` : ''}${peut('entree') ? `<button data-a="mouvement" data-i="${esc(i)}" data-t="S"${wr()}>Déclarer une perte</button>` : ''}${peut('article') ? `<button data-a="lieu" data-i="${esc(i)}"${wr()}>Changer l’adresse</button><button data-a="article" data-id="${esc(i)}"${wr()}>Modifier l’article</button>` : ''}`;
+    const autres = `${peut('inventaire') ? `<button data-a="mouvement" data-i="${esc(i)}" data-t="I"${wr()}>Corriger le stock</button>` : ''}${peut('entree') ? `<button data-a="mouvement" data-i="${esc(i)}" data-t="S"${wr()}>Déclarer une perte</button>` : ''}${peut('adresse') ? `<button data-a="lieu" data-i="${esc(i)}"${wr()}>Changer l’adresse</button>` : ''}${peut('article') ? `<button data-a="article" data-id="${esc(i)}"${wr()}>Modifier l’article</button>` : ''}`;
     return `${ret}<div class="fiche"><div><h1 tabindex="-1">${esc(x.nom)}</h1>${numero(x)}</div>
 <div class="pan fiche"><div class="deux"><div>${x.lieu ? `<small>Adresse</small><span class="plaque">${esc(x.lieu)}</span>` : plaque(i)}${detailAdr(x.lieu || '') ? `<small>${esc(detailAdr(x.lieu))}</small>` : ''}</div><div><small>En stock</small><span class="grand q">${qu(r.stock, i)}</span></div></div>${etAl(i)}${gestes(i)}${r.stock > 0 || panier[i] ? '' : '<p class="s">S’il en reste au rayon, faites votre sortie : la personne en charge du stock sera prévenue.</p>'}${r.verif ? `<p class="avis"><strong>À recompter.</strong> ${recit(r.verif)}</p>` : ''}</div>
 ${autres ? `<div class="act">${autres}</div>` : ''}${cd.map(o => `<button data-a="commande" data-id="${esc(o.id)}">Voir la commande ${esc(D.commandes[o.id].num)}</button>`).join('')}
@@ -223,7 +223,7 @@ ${tard.length ? `<section><h2>Quand vous avez le temps</h2><div class="pan">${ta
     const l = Object.keys(K.O).sort((a, b) => (D.commandes[b].d || 0) - (D.commandes[a].d || 0)), t = titre('Commandes', `<button data-a="fournisseurs">Fournisseurs</button><button class="p" data-a="nouvcde"${wr()}>Créer une commande</button>`); if (!l.length) return t + vide('Aucune commande', 'L’écran « À faire » prépare les commandes, quantités calculées.', '<a class="btn" href="#accueil">Voir quoi commander</a>');
     return t + [['À envoyer', o => o.st === 'brouillon'], ['En attente de livraison', o => o.ouverte], ['Terminées', o => !o.ouverte && o.st !== 'brouillon']].map(([t, f]) => { const x = l.filter(i => f(K.O[i])); return x.length ? `<section><h2>${t}</h2><div class="pan"><ul>${x.slice(0, 100).map(ligneCde).join('')}</ul></div></section>` : ''; }).join(''); } },
 
-  adresses: { nom: 'Adresses', o: 4.5, si: 'article', coque: () => `${titre('Adresses', `<button class="p" data-a="creeadr"${wr()}>Créer des adresses</button>`)}<label for="ad">Chercher une adresse<input id="ad" type="search" data-f="ad" autocomplete="off" value="${esc(filtre.ad)}"></label><div id="corps" style="margin-top:24px"></div>`,
+  adresses: { nom: 'Adresses', o: 4.5, si: 'adresse', coque: () => `${titre('Adresses', `<button class="p" data-a="creeadr"${wr()}>Créer des adresses</button>`)}<label for="ad">Chercher une adresse<input id="ad" type="search" data-f="ad" autocomplete="off" value="${esc(filtre.ad)}"></label><div id="corps" style="margin-top:24px"></div>`,
     corps() {
       const A = adresses(), q = serre(filtre.ad), L = Object.keys(A).filter(c => serre(c).includes(q)).sort(parAdr), g = {}, h = {};
       const li = c => `<li><button class="li" id="ad-${esc(c)}" data-a="adresse" data-c="${esc(c)}"><span class="n"><span class="plaque">${esc(c)}</span>${detailAdr(c) ? `<small>${esc(detailAdr(c))}</small>` : ''}</span><span class="d">${A[c].length ? plur(A[c].length, 'article') : 'Libre'}</span></button></li>`;
@@ -264,11 +264,11 @@ ${tard.length ? `<section><h2>Quand vous avez le temps</h2><div class="pan">${ta
 <section><h2>Les calculs</h2><div class="pan">${E.formules.map(([a, b, c]) => `<div class="regle"><h3>${esc(a)}</h3><div><p class="form">${esc(b)}</p><p class="s">${esc(c)}</p></div></div>`).join('')}</div></section>
 <section><h2>Limites à connaître</h2><div class="pan"><ul>${E.limites.map(x => `<li style="padding:8px 0">${esc(x)}</li>`).join('')}</ul></div></section></div>`; } },
 
-  moi: { nom: 'Compte', o: 9, coque: () => { const t = Commun.lis(), dr = [['entree', 'Entrées'], ['inventaire', 'Corrections du stock'], ['commande', 'Commandes'], ['article', 'Articles et fournisseurs']].filter(([k]) => peut(k)).map(x => x[1]);
+  moi: { nom: 'Compte', o: 9, coque: () => { const t = Commun.lis(), dr = [['entree', 'Entrées'], ['inventaire', 'Comptage du stock'], ['adresse', 'Adresses'], ['commande', 'Commandes'], ['article', 'Articles et fournisseurs']].filter(([k]) => peut(k)).map(x => x[1]);
     return `${titre('Mon compte', '', esc(moi.nom))}<section class="pan"><fieldset><legend>Taille du texte</legend><div class="seg">${[['', 'Normale'], ['grande', 'Grande'], ['tres', 'Très grande']].map(([k, x]) => `<label><input type="radio" name="taille" id="t-${k || 'n'}" value="${k}"${t === k ? ' checked' : ''}>${x}</label>`).join('')}</div></fieldset></section>
 <section class="pan"><h2>Ce que je peux faire</h2><p>${['Sorties', ...dr, peut('admin') && 'Comptes et réglages'].filter(Boolean).join(', ')}.</p></section>
 <section class="pan"><h2>Mettre l’application sur l’écran d’accueil</h2><p><strong>iPhone</strong> : ouvrez cette page dans Safari, touchez Partager, puis « Sur l’écran d’accueil ».</p><p style="margin-top:8px"><strong>Android</strong> : ouvrez-la dans Chrome, touchez les trois points, puis « Ajouter à l’écran d’accueil ».</p></section>
-<div class="act" style="margin-top:32px">${SOC('sortir', 'Changer de personne')}${SOCLE.mdp ? SOC('motDePasse', 'Changer de mot de passe') : ''}</div>`; } },
+<div class="act" style="margin-top:32px">${SOC('accueil', 'Revenir à la première page', 'p')}${SOC('sortir', 'Changer de personne')}${SOCLE.mdp ? SOC('motDePasse', 'Changer de mot de passe') : ''}</div>`; } },
 
   plus: { nom: 'Plus', corps: () => `${titre('Plus')}<div class="pan menu"><ul>${LISTE().filter(([k]) => !court(k)).map(([k, x]) => `<li><a href="#${k}">${x.nom}</a></li>`).join('')}</ul></div>${peut('article') || peut('commande') ? `<h2 class="jour">Articles</h2><div class="pan menu">${peut('article') ? `<button data-a="article"${wr()}>Ajouter un article</button><button data-a="importer"${wr()}>Importer un fichier</button>` : ''}<button data-a="exporter">Exporter le stock</button></div>` : ''}` }
 };
@@ -282,7 +282,7 @@ function ligneCde(id) { const c = D.commandes[id], o = K.O[id]; return `<li><but
 let vueMontee = '', dernier = ''; const places = {};
 const permis = k => !VUES[k].si || peut(VUES[k].si);
 const LISTE = () => Object.entries(VUES).filter(([k, x]) => x.o && permis(k)).sort((a, b) => a[1].o - b[1].o);
-const vue = () => { const [h, ...r] = location.hash.slice(1).split('/'); let a = r.join('/'); try { a = decodeURIComponent(a); } catch {} return VUES[h] && permis(h) ? [h, a] : [actifs().length || !permis('accueil') ? 'articles' : 'accueil', '']; };
+const vue = () => { const [h, ...r] = location.hash.slice(1).split('/'); let a = r.join('/'); try { a = decodeURIComponent(a); } catch {} return VUES[h] && permis(h) ? [h, a] : [self.SOCLE?.mode === 'inventaire' && !demo ? 'inventaire' : actifs().length || !permis('accueil') ? 'articles' : 'accueil', '']; };
 const ATTENTE = '<h1>Stock</h1><p role="status">Chargement…</p><div class="sq" aria-hidden="true"><i></i><i></i><i></i></div>';
 function dessine() {
   dessineBandeau();
@@ -466,8 +466,12 @@ const ACT = {
   ivpas(d) { const i = d.i, q = compte[i] ?? K.R[i].stock; compte[i] = Math.max(0, Calc.net(q + Number(d.n))); document.getElementById('iq-' + i).value = nv(compte[i]); majInv(i); },
   async compter(d) {
     const i = d.i, r = K.R[i], n = compte[i] === undefined ? r.stock : compte[i], z = document.getElementById('iq-' + i); if (n === null || n < 0) { Commun.marque(z, 'Écrivez un nombre.'); return; }
-    const m = Calc.net(n - r.stock), [id] = await ecrisMvts([{ t: 'I', i, q: m, n, r: 'compte' }]); delete compte[i]; ecritLe[i] = 1; dessine();
-    toast(m ? `${art(i).nom} : ${nb(n)} en stock.` : 'Le compte est bon.', m ? ['Annuler', () => garde(async () => { for (let k = 0; k < 40 && !mvts.some(x => x.id === id); k++) { await pause(50); donnees(); } await annule(id); delete ecritLe[i]; toast('Comptage annulé.'); dessine(); })] : undefined);
+    const m = Calc.net(n - r.stock), [id] = await ecrisMvts([{ t: 'I', i, q: m, n, r: 'compte' }]); delete compte[i]; ecritLe[i] = { n, id: m ? id : '' }; dessine(); $('#ivs').textContent = `${art(i).nom} : ${nb(n)} en stock.`;
+  },
+  // Pas de message flottant ici : il cacherait les boutons de l’article suivant.
+  async ivannule(d) {
+    const { id } = ecritLe[d.i]; for (let k = 0; k < 40 && !mvts.some(x => x.id === id); k++) { await pause(50); donnees(); }
+    await annule(id); delete ecritLe[d.i]; dessine(); $('#ivs').textContent = 'Comptage annulé.'; document.getElementById('iq-' + d.i)?.focus();
   },
   adresse: d => ouvre('adresse', { c: d.c }), creeadr: () => ouvre('creeadr'), lieu: d => ouvre('lieu', { i: d.i }),
   async supradr(d) { oblige(!adresses()[d.c]?.length, 'Un article vient d’être rangé à cette adresse.'); await base.merge('reglages', 'adresses', { l: { [d.c]: null } }); ferme(); toast('Adresse supprimée.', ['Remettre', () => base.merge('reglages', 'adresses', { l: { [d.c]: 1 } })]); },

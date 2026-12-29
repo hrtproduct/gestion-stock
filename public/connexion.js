@@ -1,7 +1,10 @@
 // Première page (choisir son nom), comptes, puis lien avec le serveur (self.SOCLE, utilisé par app.js).
 {
 const $ = s => document.querySelector(s), esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let moi = null;
+let moi = null, mode = '';
+const MODES = { simple: ['Utilisateur', 'Fait les sorties'], admin: ['Administrateur', 'Fait les entrées, les sorties et les réglages. Mot de passe demandé'], inventaire: ['Inventaire', 'Tout le monde : entrées, sorties, comptage et adresses'] };
+// Le choix vaut tant que l’application reste ouverte ; à la prochaine ouverture, la première page revient.
+const choisi = v => { try { if (v === undefined) return MODES[sessionStorage.getItem('stock.mode')] ? sessionStorage.getItem('stock.mode') : ''; v ? sessionStorage.setItem('stock.mode', v) : sessionStorage.removeItem('stock.mode'); } catch {} return v || ''; };
 async function api(url, corps) {
   let r, o; try { r = await fetch('/api/' + url, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) } : {}); o = await r.json(); } catch { throw { code: 'unavailable', message: 'Le serveur ne répond pas. Vérifiez le réseau, puis réessayez.' }; }
   if (!r.ok) { if (o.code === 'session' && moi) expire(); throw { code: o.code, message: o.message, serveur: true }; } return o;
@@ -25,18 +28,32 @@ const NEUF = 'type="password" autocomplete="new-password" minlength="8" maxlengt
 async function depart() {
   let e; try { e = await api('etat'); } catch (x) { $('#vue').innerHTML = `<div class="entree"><h1>Pas de réseau</h1><p>L’application ne peut pas joindre le stock. Si vous aviez un panier en cours, il est gardé sur ce téléphone.</p><div class="act"><button class="p" id="re">Réessayer</button></div></div>`; $('#re').onclick = depart; return; }
   const cle = /^#equipe=([\w-]+)/.exec(location.hash)?.[1]; if (cle) history.replaceState(null, '', location.pathname);
-  if (!e.installe) return ecran('Première installation', 'Créez le compte administrateur. C’est lui qui ajoutera ensuite les personnes de l’équipe.', champ('code', 'Code d’installation', 'autocomplete="off"', 'Celui que vous avez choisi à la mise en ligne.') + champ('nom', 'Votre nom', 'maxlength="60" autocomplete="name"') + champ('mdp', 'Mot de passe', NEUF, '8 caractères au moins.') + VOIR, 'Créer le compte', async v => { entre((await api('installer', v)).moi); });
+  if (!e.installe) return ecran('Première installation', 'Créez le compte administrateur. C’est lui qui ajoutera ensuite les personnes de l’équipe.', champ('code', 'Code d’installation', 'autocomplete="off"', 'Celui que vous avez choisi à la mise en ligne.') + champ('nom', 'Votre nom', 'maxlength="60" autocomplete="name"') + champ('mdp', 'Mot de passe', NEUF, '8 caractères au moins.') + VOIR, 'Créer le compte', async v => { mode = choisi('admin'); entre((await api('installer', v)).moi); });
   // Le lien de l’équipe ouvre le téléphone une fois pour toutes : ensuite, il suffit de toucher son nom.
   if (cle && !e.poste) try { await api('poste', { cle }); return depart(); } catch (x) { return codeEquipe(x.message); }
   let fini; try { fini = sessionStorage.getItem('stock.fin'); sessionStorage.removeItem('stock.fin'); } catch {}
-  if (e.moi) return entre(e.moi); if (!e.poste) return codeEquipe();
-  document.title = 'Qui êtes-vous ? · Gestion de stock'; e.noms.sort((a, b) => a.mdp - b.mdp || a.nom.localeCompare(b.nom, 'fr'));
-  $('#vue').innerHTML = `<div class="entree"><h1 tabindex="-1">Qui êtes-vous ?</h1><p>${fini ? '<strong>Vous avez été déconnecté. Votre panier est gardé.</strong><br>' : ''}Touchez votre nom pour entrer.</p><ul class="noms">${e.noms.map(x => `<li><button type="button" data-id="${esc(x.id)}">${esc(x.nom)}${x.mdp ? '<small>Mot de passe demandé</small>' : ''}</button></li>`).join('')}</ul><p class="err g" role="alert"></p></div>`;
-  for (const b of document.querySelectorAll('.noms button')) b.onclick = async () => { const x = e.noms.find(y => y.id === b.dataset.id); if (x.mdp) return avecMdp(x); b.disabled = true; try { entre((await api('entrer', { id: x.id })).moi); } catch (y) { b.disabled = false; $('#vue .err.g').textContent = y.message; } };
+  if (!e.poste && !e.moi) return codeEquipe(); mode = mode || choisi();
+  const bonjour = fini ? '<strong>Vous avez été déconnecté. Votre panier est gardé.</strong><br>' : '';
+  if (!mode) {
+    page('Gestion de stock', `${bonjour}Choisissez pour entrer.`, Object.entries(MODES).map(([k, x]) => [k, ...x]), k => { mode = choisi(k); depart(); });
+    if (e.moi) { const p = document.createElement('p'); p.innerHTML = `Sur cet appareil : <strong>${esc(e.moi.nom)}</strong> <button type="button" class="l">Ce n’est pas moi</button>`; p.querySelector('button').onclick = sortir; $('.entree').append(p); } return;
+  }
+  if (e.moi && (mode !== 'admin' || e.moi.admin)) return entre(e.moi);
+  const L = e.noms.filter(x => mode !== 'admin' || x.mdp).sort((a, b) => a.mdp - b.mdp || a.nom.localeCompare(b.nom, 'fr'));
+  if (mode === 'admin' && L.length === 1) return avecMdp(L[0]);
+  page('Qui êtes-vous ?', `${bonjour}Touchez votre nom. L’application s’en souviendra sur cet appareil.`, L.map(x => [x.id, x.nom, x.mdp ? 'Mot de passe demandé' : '']), async (id, b) => { const x = L.find(y => y.id === id); if (x.mdp) return avecMdp(x); b.disabled = true; try { entre((await api('entrer', { id })).moi); } catch (y) { b.disabled = false; $('#vue .err.g').textContent = y.message; } });
+  $('.entree').append(retour1());
 }
+const retour1 = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'l'; b.textContent = 'Revenir à la première page'; b.onclick = () => { mode = choisi(''); depart(); }; return b; };
+function page(titre, texte, L, choix) {
+  document.title = titre + ' · Gestion de stock';
+  $('#vue').innerHTML = `<div class="entree"><h1 tabindex="-1">${titre}</h1><p>${texte}</p><ul class="noms">${L.map(([k, t, p]) => `<li><button type="button" data-m="${esc(k)}">${esc(t)}${p ? `<small>${esc(p)}</small>` : ''}</button></li>`).join('')}</ul><p class="err g" role="alert"></p></div>`;
+  for (const b of document.querySelectorAll('.noms button')) b.onclick = () => choix(b.dataset.m, b); $('#vue h1').focus();
+}
+async function sortir() { try { await api('sortir', {}); } catch {} try { sessionStorage.clear(); } catch {} location.hash = ''; location.reload(); }
 function avecMdp(x) {
   ecran(esc(x.nom), 'Ce compte peut tout modifier : il demande un mot de passe.', champ('mdp', 'Mot de passe', 'type="password" autocomplete="current-password"') + VOIR, 'Entrer', async v => entre((await api('entrer', { id: x.id, mdp: v.mdp })).moi, v.mdp));
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'l'; b.textContent = 'Revenir aux noms'; b.onclick = depart; $('#vue form').append(b);
+  $('#vue form').append(retour1());
 }
 function codeEquipe(m = '') { ecran('Ouvrir l’application', 'Touchez le lien que l’administrateur vous a envoyé, ou écrivez ici le code de l’équipe. C’est demandé une seule fois sur ce téléphone.', champ('cle', 'Code de l’équipe', 'autocapitalize="none" autocomplete="off" spellcheck="false"'), 'Continuer', async v => { await api('poste', v); await depart(); }); $('#vue .err.g').textContent = m; }
 function entre(m, ancien) {
@@ -52,13 +69,13 @@ const auHasard = () => { const s = 'abcdefghjkmnpqrstuvwxyz23456789'; let r = ''
 const remis = (nom, mdp) => { montre(`<div>${tete('Mot de passe pour ' + esc(nom))}<p class="note">Mot de passe provisoire : <strong>${esc(mdp)}</strong></p><div class="act"><button type="button" data-x="copie" data-t="${esc(mdp)}">Copier</button></div><p>Notez-le maintenant, il ne sera plus affiché. La personne choisira le sien à la première connexion.</p><div class="pied"><button class="p" data-x="liste">Revenir aux comptes</button></div></div>`); };
 async function comptes() {
   let L; try { L = await api('comptes'); } catch (e) { return montre(`<div>${tete('Comptes')}<p class="err g">${esc(e.message)}</p></div>`); }
-  montre(`<div>${tete('Comptes')}<ul>${L.map(c => `<li class="li" style="grid-template-columns:minmax(0,1fr);gap:12px"><span class="n">${esc(c.nom)}<small>${c.admin ? 'Administrateur : fait tout' : 'Utilisateur : fait des sorties'}${c.actif ? '' : ' · accès coupé'}${c.provisoire ? ' · mot de passe provisoire' : ''}</small></span>${c.id === moi.id ? '' : `<span class="act">${c.admin ? `<button data-x="mdp" data-id="${esc(c.id)}">Nouveau mot de passe</button>` : ''}<button data-x="actif" data-id="${esc(c.id)}">${c.actif ? 'Couper l’accès' : 'Rendre l’accès'}</button><button data-x="admin" data-id="${esc(c.id)}">${c.admin ? 'Repasser utilisateur' : 'Nommer administrateur'}</button></span>`}</li>`).join('')}</ul><p class="err g" role="alert"></p>
-<form id="n-cpt" novalidate style="display:grid;gap:16px"><h3>Ajouter une personne</h3><p class="s">Elle sera utilisateur et fera des sorties. Un administrateur fait aussi les entrées et l’inventaire.</p>${champ('nom', 'Nom', 'maxlength="60" autocomplete="off"', 'Tel qu’il s’affichera sur la première page.')}<p class="err g" role="alert"></p><div><button class="p">Ajouter</button></div></form></div>`);
+  montre(`<div>${tete('Comptes')}<ul>${L.map(c => `<li class="li" style="grid-template-columns:minmax(0,1fr);gap:12px"><span class="n">${esc(c.nom)}<small>${c.admin ? 'Administrateur : fait tout' : 'Sorties et inventaire'}${c.actif ? '' : ' · accès coupé'}${c.provisoire ? ' · mot de passe provisoire' : ''}</small></span>${c.id === moi.id ? '' : `<span class="act">${c.admin ? `<button data-x="mdp" data-id="${esc(c.id)}">Nouveau mot de passe</button>` : ''}<button data-x="actif" data-id="${esc(c.id)}">${c.actif ? 'Couper l’accès' : 'Rendre l’accès'}</button><button data-x="admin" data-id="${esc(c.id)}">${c.admin ? 'Repasser utilisateur' : 'Nommer administrateur'}</button></span>`}</li>`).join('')}</ul><p class="err g" role="alert"></p>
+<form id="n-cpt" novalidate style="display:grid;gap:16px"><h3>Ajouter une personne</h3><p class="s">Elle pourra entrer comme utilisateur ou pour l’inventaire. Un administrateur règle aussi les articles, les commandes et les comptes.</p>${champ('nom', 'Nom', 'maxlength="60" autocomplete="off"', 'Tel qu’il s’affichera sur la première page.')}<p class="err g" role="alert"></p><div><button class="p">Ajouter</button></div></form></div>`);
   F.L = L; formulaire($('#n-cpt'), async v => { await api('comptes', v); await comptes(); });
 }
 async function equipe(neuf) {
   let o; try { o = await api('equipe', neuf ? {} : undefined); } catch (e) { return montre(`<div>${tete('Lien pour l’équipe')}<p class="err g">${esc(e.message)}</p></div>`); } const u = location.origin + '/#equipe=' + o.cle;
-  montre(`<div>${tete('Lien pour l’équipe')}<p>Envoyez ce lien à vos collègues. Ils l’ouvrent une fois, puis touchent leur nom.</p><p class="note"><strong>${esc(u)}</strong></p><div class="act"><button type="button" class="p" data-x="copie" data-t="${esc(u)}">Copier le lien</button></div><p>Si l’application demande un code : <strong>${esc(o.cle)}</strong></p><p class="s">Ce lien ouvre votre stock : ne le donnez qu’à l’équipe.</p><details><summary>Téléphone perdu ou départ d’une personne</summary><p>Un nouveau lien ferme l’application sur tous les autres téléphones. Chacun devra l’ouvrir de nouveau.</p><button type="button" class="d" data-x="neuflien">Changer le lien</button></details></div>`);
+  montre(`<div>${tete('Lien pour l’équipe')}<p>Envoyez ce lien à vos collègues. Ils l’ouvrent une fois, puis choisissent Utilisateur ou Inventaire et touchent leur nom, une seule fois.</p><p class="note"><strong>${esc(u)}</strong></p><div class="act"><button type="button" class="p" data-x="copie" data-t="${esc(u)}">Copier le lien</button></div><p>Si l’application demande un code : <strong>${esc(o.cle)}</strong></p><p class="s">Ce lien ouvre votre stock : ne le donnez qu’à l’équipe.</p><details><summary>Téléphone perdu ou départ d’une personne</summary><p>Un nouveau lien ferme l’application sur tous les autres téléphones. Chacun devra l’ouvrir de nouveau.</p><button type="button" class="d" data-x="neuflien">Changer le lien</button></details></div>`);
 }
 function sauvegarde() {
   montre(`<div>${tete('Sauvegarde')}<p>Elle contient les articles et les mouvements, pas les mots de passe. Gardez-la en lieu sûr.</p><p class="err g" role="alert"></p><div class="act"><a class="btn p" href="/api/sauvegarde" download>Télécharger une sauvegarde</a><label class="btn" for="sv">Charger une sauvegarde<input type="file" id="sv" accept=".json"></label></div><p class="s">Charger une sauvegarde remplace tous les articles et tous les mouvements par ceux du fichier.</p><div id="sv-ok" class="partir" hidden></div></div>`);
@@ -90,8 +107,7 @@ async function lance() {
   const annonce = () => surPairs.forEach(f => f({ peers: [...pairs].map(by => ({ kind: 'viewer', by, presence: {} })) }));
   const room = { presence: async () => {}, onPeers: f => { surPairs.push(f); annonce(); } };
   const downloads = { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/csv' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); } };
-  const sortir = async () => { try { await api('sortir', {}); } catch {} try { sessionStorage.clear(); } catch {} location.hash = ''; location.reload(); };
-  self.SOCLE = { admin: moi.admin, droits: moi.droits, api, mdp: moi.mdp, fen: { equipe: () => equipe(), comptes, motDePasse, sauvegarde, sortir }, use: async n => ({ db, user, room, downloads })[n] || null };
+  self.SOCLE = { mode, admin: mode === 'admin', droits: mode === 'inventaire' ? ['entree', 'inventaire', 'adresse'] : [], api, mdp: moi.mdp, fen: { accueil: () => { choisi(''); location.hash = ''; location.reload(); }, equipe: () => equipe(), comptes, motDePasse, sauvegarde, sortir }, use: async n => ({ db, user, room, downloads })[n] || null };
   const coupe = document.createElement('div'); coupe.className = 'coupe'; coupe.setAttribute('role', 'status'); coupe.hidden = true; coupe.textContent = 'Pas de réseau. Votre panier est gardé. Vous pourrez valider quand il reviendra.'; $('#tete').after(coupe);
   let premier = true, minuteur, reprise, lien;
   function ecoute() {
