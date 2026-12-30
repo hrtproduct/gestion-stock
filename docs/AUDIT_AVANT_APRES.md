@@ -4,7 +4,7 @@
 
 | Domaine | Poids | Avant | Après |
 |---|---|---|---|
-| Gestion des stocks | 20 | 56 | 94 |
+| Gestion des stocks | 20 | 56 | 100 |
 | Gestion opérationnelle | 12 | 80 | 80 |
 | UX/UI | 12 | 60 | 60 |
 | Sécurité | 12 | 50 | 92 |
@@ -16,7 +16,7 @@
 | Tableaux de bord | 4 | 50 | 100 |
 | Maintenabilité | 4 | 50 | 75 |
 | Évolutivité | 4 | 50 | 50 |
-| **Note globale** | **100** | **57.4** | **80.7** |
+| **Note globale** | **100** | **57.4** | **81.9** |
 
 Les notes viennent de la matrice de `AUDIT_INVENTORY_MANAGEMENT.md` : auto-évaluation, sans essai réel.
 
@@ -31,9 +31,9 @@ Les notes viennent de la matrice de `AUDIT_INVENTORY_MANAGEMENT.md` : auto-éval
 
 ## Second regard, en se faisant l’avocat du diable
 
-- **Oubli ?** Les retours saisis par l’équipe avec « Entrée » comptent comme des achats. La demande reste alors trop haute. Question posée dans le plan.
+- **Oubli ?** Les retours saisis avec « Entrée » comptaient comme des livraisons. Corrigé par le bouton « Retour chantier ».
 - **Formules valides ?** Sur données fictives, oui. Sur les vôtres, pas encore prouvé.
 - **Livres bien appliqués ?** Impossible à affirmer sans les avoir lus.
 - **Régressions ?** Une a été trouvée pendant les tests : le nouveau contrôle refusait une vraie sauvegarde. Corrigée, puis couverte par un test.
-- **Trop complexe ?** Pour l’équipe, non : un champ de plus. L’administrateur a 11 écrans, dont certains serviront peu.
+- **Trop complexe ?** Pour l’équipe, non : un champ et un bouton de plus. L’administrateur a 11 écrans, dont certains serviront peu.
 - **Fiable au quotidien ?** Le stock, oui d’après les tests. Il manque l’essai réel et une première sauvegarde rechargée.

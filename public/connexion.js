@@ -2,7 +2,7 @@
 {
 const $ = s => document.querySelector(s), esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let moi = null, mode = '';
-const MODES = { simple: ['Utilisateur', 'Sorties'], admin: ['Administrateur', 'Entrées, sorties, réglages'], inventaire: ['Inventaire', 'Compter, entrées, sorties, adresses'] };
+const MODES = { simple: ['Utilisateur', 'Sorties, retours de chantier'], admin: ['Administrateur', 'Entrées, sorties, réglages'], inventaire: ['Inventaire', 'Compter, entrées, sorties, adresses'] };
 // Le choix vaut tant que l’application reste ouverte ; à la prochaine ouverture, la première page revient.
 const choisi = v => { try { if (v === undefined) return MODES[sessionStorage.getItem('stock.mode')] ? sessionStorage.getItem('stock.mode') : ''; v ? sessionStorage.setItem('stock.mode', v) : sessionStorage.removeItem('stock.mode'); } catch {} return v || ''; };
 async function api(url, corps) {

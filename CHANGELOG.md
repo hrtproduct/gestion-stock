@@ -4,6 +4,7 @@
 
 ### Ajouté
 - Nom ou numéro de chantier sur les sorties : panier, historique, export.
+- Bouton « Retour chantier » pour tous : remet en stock et ne compte pas comme une livraison.
 - Rappel de sauvegarde tous les 30 jours, et trois chiffres sur l’état du stock.
 - Tests de restauration et de simulation, dossier `docs/`, `CLAUDE.md`.
 

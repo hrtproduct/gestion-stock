@@ -10,7 +10,9 @@ La grille détaillée et sa note sont dans `../AUDIT-UX.md`, les règles dans `.
 - **Fiche article** (administrateur) : sur quoi le seuil est calculé, ou pourquoi il n’y en a pas.
 - **Fichier refusé** : le message dit comment l’enregistrer dans le bon format.
 
-L’équipe ne voit qu’un seul changement : le champ Chantier.
+- **Retour chantier** : un bouton à côté de « Sortie », même panier, même champ Chantier.
+
+L’équipe ne voit que ces deux changements : le champ Chantier et ce bouton.
 
 ## Vérifié
 
@@ -22,4 +24,4 @@ Lecteur d’écran, vrais téléphones, essai par l’équipe.
 
 ## Langues
 
-L’interface reste en français, comme décidé. Vu votre équipe, une autre langue pourrait aider ; il faudrait sortir tous les textes du code. Voir `ROADMAP.md`.
+L’interface reste en français, comme vous l’avez confirmé.

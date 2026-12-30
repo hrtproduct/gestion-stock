@@ -6,7 +6,7 @@ Application pour une entreprise de chauffage et plomberie : un dépôt, 879 arti
 
 | Domaine | Poids | Avant | Après |
 |---|---|---|---|
-| Gestion des stocks | 20 | 56 | 94 |
+| Gestion des stocks | 20 | 56 | 100 |
 | Gestion opérationnelle | 12 | 80 | 80 |
 | UX/UI | 12 | 60 | 60 |
 | Sécurité | 12 | 50 | 92 |
@@ -18,7 +18,7 @@ Application pour une entreprise de chauffage et plomberie : un dépôt, 879 arti
 | Tableaux de bord | 4 | 50 | 100 |
 | Maintenabilité | 4 | 50 | 75 |
 | Évolutivité | 4 | 50 | 50 |
-| **Note globale** | **100** | **57.4** | **80.7** |
+| **Note globale** | **100** | **57.4** | **81.9** |
 
 **Comment c’est calculé.** Chaque ligne des tableaux ci-dessous vaut 0 (absent), 1 (en partie) ou 2 (bon). La note d’un domaine est la part des points obtenus. Le poids suit vos priorités : le stock compte cinq fois plus que la prévision.
 
@@ -37,7 +37,7 @@ Application pour une entreprise de chauffage et plomberie : un dépôt, 879 arti
 | Annulation visible, jamais d’effacement | Bon | Bon | Piste de contrôle | Muller | Aucun | Rien à changer | – | Fort | – | tests/calculs.js : annulation double |
 | Sortie au-delà du stock | Bon | Bon | Écart signalé puis recompté | Demande de l’équipe | Aucun | Rien à changer | – | Fort | – | tests/navigateur.js : À recompter |
 | Chantier sur les sorties | Absent | Bon | Imputation des consommations | Demande de l’équipe | On ne savait pas où partait le matériel | Champ dans le panier, historique, export | Faible | Fort | P1 | tests/navigateur.js : chantier |
-| Retour de chantier | En partie | En partie | Retour distingué de l’achat | Raisonnement métier | Le motif existe chez l’administrateur, pas dans le panier de l’équipe | À décider avec vous | Faible | Moyen | P1 | À écrire |
+| Retour de chantier | En partie | Bon | Retour distingué de l’achat | Raisonnement métier | L’équipe devait saisir un retour comme une livraison | Bouton « Retour chantier » pour tous | Faible | Moyen | P1 | tests/navigateur.js et serveur.js |
 
 ### Gestion opérationnelle
 
@@ -57,7 +57,7 @@ Application pour une entreprise de chauffage et plomberie : un dépôt, 879 arti
 | Accessibilité automatique | Bon | Bon | WCAG 2.2 AA | UX-UI-REFERENCE | Aucun défaut trouvé par l’outil axe | Rien à changer | – | Fort | – | Audit axe, clair et sombre |
 | Clavier et petits écrans | Bon | Bon | 320 px, focus visible | UX-UI-REFERENCE | Aucun | Rien à changer | – | Moyen | – | Parcours clavier, 320, 375 et 1280 px |
 | Lecteur d’écran et vrais téléphones | Absent | Absent | Essai humain | UX-UI-REFERENCE | Non testé | À faire | Faible | Moyen | P1 | VoiceOver ou TalkBack, iPhone et Android |
-| Autres langues | Absent | Absent | Langue de l’utilisateur | Demande de mission | Français seulement, comme vous l’avez demandé | À décider avec vous | Forte | Moyen | P3 | – |
+| Autres langues | Absent | Absent | Langue de l’utilisateur | Demande de mission | Français seulement, comme vous l’avez demandé | Aucune : français confirmé | Forte | Moyen | P3 | – |
 
 ### Sécurité
 
@@ -93,7 +93,7 @@ Application pour une entreprise de chauffage et plomberie : un dépôt, 879 arti
 | Fonctionnalité | Avant | Après | Bonne pratique | Source | Écart et risque | Action | Complexité | Impact | Priorité | Validation |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Recherche | Bon | Bon | Réponse immédiate | UX-UI-REFERENCE | Aucun | Rien à changer | – | Fort | – | Environ 60 ms, processeur ralenti 4 fois |
-| Calcul sur un gros volume | Bon | Bon | 5 000 articles, 60 000 mouvements | Mesure | Aucun | Test ajouté | Faible | Moyen | P2 | Moins d’une seconde |
+| Calcul sur un gros volume | Bon | Bon | 5 000 articles, 60 000 mouvements | Mesure | Aucun | Test ajouté | Faible | Moyen | P2 | 0,1 s quand il tourne seul |
 | Temps en ligne | Absent | Absent | Mesure réelle | – | Application pas encore en ligne | À mesurer | Faible | Moyen | P1 | – |
 
 ### Optimisation des approvisionnements

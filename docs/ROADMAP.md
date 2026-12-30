@@ -8,4 +8,4 @@
 | Après 3 mois | Consommation par chantier | Chantiers bien remplis |
 | Après 6 mois | Comparer la moyenne à d’autres méthodes, erreur mesurée sur le passé | Historique suffisant |
 | Après 1 an | Seuils de saison pour le chauffage | Un hiver et un été enregistrés |
-| Si besoin | Langues, numéros de série des appareils, plusieurs dépôts, mise en forme du code | Votre décision |
+| Si besoin | Numéros de série des appareils, plusieurs dépôts, mise en forme du code | Votre décision |

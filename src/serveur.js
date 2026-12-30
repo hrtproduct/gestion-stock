@@ -115,7 +115,7 @@ function ecrisJournal(doc, v, u) {
       else if (m.t === 'S') verif(-o.q <= s || m.r === 'import', `Il n’en reste que ${String(s).replace('.', ',')} en stock : quelqu’un vient peut-être d’en prendre.`, 'stock', 409);
       if (nombre(m.p) && m.p >= 0) o.p = m.p; if (m.o !== undefined) { verif(M.commandes.has(m.o), 'Commande introuvable.'); o.o = m.o; }
     }
-    if (m.c) o.c = String(m.c).slice(0, 200); if (m.t === 'S' && m.h) { const h = String(m.h).trim().slice(0, 60); if (h) o.h = h; } neuf[id] = o; if (o.t === 'X') { annules.add(o.a); refait(m.i); } else { vifs.push({ ...o, id }); stock[m.i] = Calc.applique(s, o); }
+    if (m.c) o.c = String(m.c).slice(0, 200); if ((m.t === 'S' || m.r === 'retour') && m.h) { const h = String(m.h).trim().slice(0, 60); if (h) o.h = h; } neuf[id] = o; if (o.t === 'X') { annules.add(o.a); refait(m.i); } else { vifs.push({ ...o, id }); stock[m.i] = Calc.applique(s, o); }
   }
   const n = { m: { ...(M.journal.get(doc)?.data.m), ...neuf } }; verif(JSON.stringify(n).length < 1e6, 'Document trop volumineux.'); return range('journal', doc, n);
 }

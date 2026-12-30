@@ -36,14 +36,14 @@ const assert = require('assert');
       await w({ kk4: { t: 'X', a: 'kk2', i: 'zz' } }); assert.equal((await w({ kk5: { t: 'S', i: 'zz', q: -7, r: 'conso' } })).s, 409); assert.equal((await w({ kk6: { t: 'S', i: 'zz', q: -6, r: 'conso' } })).s, 200); assert.equal((await w({ kk7: { t: 'X', a: 'kk6', i: 'zz' }, kk8: { t: 'S', i: 'zz', q: -6, r: 'conso' } })).s, 200); await w({ kk9: { t: 'X', a: 'kk8', i: 'zz' } }); }
     await A('sauvegarde'); assert.equal((await A('tout')).o.reglages.sauvegarde.data.u, ad);
     // chantier : gardé sur une sortie, court, ignoré sur une entrée
-    await A('ecrire', mv({ ch1: { t: 'S', i: 'a', q: -1, r: 'conso', h: '  Dupont ' + 'x'.repeat(80) }, ch2: { t: 'E', i: 'a', q: 1, r: 'achat', h: 'non' } })); const jr = Object.assign({}, ...Object.values((await A('tout')).o.journal).map(x => x.data.m)); assert(/^Dupont x+$/.test(jr.ch1.h) && jr.ch1.h.length === 60); assert.equal(jr.ch2.h, undefined);
+    await A('ecrire', mv({ ch1: { t: 'S', i: 'a', q: -1, r: 'conso', h: '  Dupont ' + 'x'.repeat(80) }, ch2: { t: 'E', i: 'a', q: 1, r: 'achat', h: 'non' }, ch3: { t: 'E', i: 'a', q: 1, r: 'retour', h: 'Léa' } })); assert.equal((await B('ecrire', mv({ ch4: { t: 'S', i: 'a', q: -1, r: 'conso' } }))).s, 200); const jr = Object.assign({}, ...Object.values((await A('tout')).o.journal).map(x => x.data.m)); assert(/^Dupont x+$/.test(jr.ch1.h) && jr.ch1.h.length === 60); assert.equal(jr.ch2.h, undefined); assert.equal(jr.ch3.h, 'Léa');
     const inv = (await B('ecrire', mv({ i1: { t: 'I', i: 'a', n: 7, q: 999 } }))).o; assert.equal(inv.data.m.i1.q, 5);
     assert.equal((await B('ecrire', { ...art, c: 'connexions' })).s, 400); assert.equal((await B('ecrire', mv({}), { origin: 'http://ailleurs.example' })).s, 403);
     assert.equal((await fetch(S.url + '/src/serveur.js')).status, 404); assert.equal((await fetch(S.url + '/%2e%2e/.dev.vars')).status, 404);
     const pg = await fetch(S.url + '/'); assert.equal(pg.status, 200); assert(/default-src/.test(pg.headers.get('content-security-policy')));
     assert.equal((await A('flux', undefined, { origin: 'http://ailleurs.example' })).s, 403);
     // la base survit à un redémarrage, la session aussi
-    await S.redemarre(); assert.equal(Object.keys((await B('tout')).o.journal.j.data.m).length, 6);
+    await S.redemarre(); assert.equal(Object.keys((await B('tout')).o.journal.j.data.m).length, 8);
     // alertes : clé jamais renvoyée, refus expliqué, message groupé, pas de répétition
     const al = { mails: ['x@exemple.fr'], expediteur: 'moi@exemple.fr', actif: false }; assert.equal((await A('alertes', { ...al, mails: ['pas-une-adresse'] })).s, 400); assert.equal((await A('alertes', { ...al, actif: true })).s, 400);
     await A('alertes', { ...al, cle: 'cle-fausse' }); const mauvais = await A('alertes/essai', {}); assert.equal(mauvais.s, 502); assert(/Key not found/.test(mauvais.o.message)); const rg = (await A('alertes', { ...al, cle: 'cle-bonne' })).o; assert(rg.cleEnregistree && !JSON.stringify(rg).includes('cle-bonne')); assert.equal((await A('alertes/essai', {})).s, 200); assert.equal(lettres[0].to[0].email, 'x@exemple.fr'); assert(!JSON.stringify((await A('sauvegarde')).o).includes('cle-bonne'));

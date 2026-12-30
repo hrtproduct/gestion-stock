@@ -40,9 +40,9 @@ Les adresses actuelles, comme `TR2-D6`, restent valables. L’écran **Adresses*
 
 La première page propose trois entrées :
 
-- **Utilisateur** : chercher un article et faire des sorties, avec un panier et le chantier, nom ou numéro ;
+- **Utilisateur** : chercher un article et faire des sorties et des retours de chantier, avec un panier et le chantier, nom ou numéro (facultatif) ;
 - **Administrateur**, avec mot de passe : tout, dont les commandes, les articles, les comptes et les réglages ;
-- **Inventaire**, ouvert à tous : entrées, sorties, comptage, et changement d’adresse.
+- **Inventaire**, ouvert à tous : entrées, sorties, retours de chantier, comptage, et changement d’adresse.
 
 Dans **Inventaire**, on cherche une adresse et on écrit la quantité vue au rayon : l’application calcule l’écart. On peut aussi y changer l’adresse d’un article.
 

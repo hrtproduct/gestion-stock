@@ -4,7 +4,7 @@ Exécutés le 30 décembre 2026, sur le moteur local de Cloudflare.
 
 | Commande | Contenu | Résultat |
 |---|---|---|
-| `node tests/calculs.js` | Formules, cas limites, simulation, 5 000 articles et 60 000 mouvements | Réussi, volume en moins d’une seconde |
+| `node tests/calculs.js` | Formules, cas limites, simulation, 5 000 articles et 60 000 mouvements | Réussi, volume en 0,1 s quand il tourne seul |
 | `node tests/serveur.js` | Droits, simultanéité, doublons, alertes, redémarrage | Réussi |
 | `node tests/restauration.js` | Sauvegarde, fichiers abîmés, rechargement, redémarrage | Réussi |
 | `node tests/navigateur.js` | Parcours complets de trois profils | Réussi |
