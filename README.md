@@ -73,6 +73,10 @@ Tout est dans la base de l’application, chez Cloudflare. Télécharger réguli
 
 Ce dépôt est public : n’y mettez jamais de sauvegarde, d’export Navision, ni de liste d’articles.
 
+## Export vers l’ERP
+
+Historique, « Exporter vers Excel », « Pour l’ERP » : le fichier reprend les 15 colonnes de la « Feuille article » de Navision. Une sortie devient « Négatif (ajust.) », un retour « Positif (ajust.) ». Chaque export est noté dans `reglages/erp` : une saisie déjà exportée n’est jamais reprise, et une saisie annulée après son export repart en sens inverse. Prix et montants restent vides.
+
 ## Fichiers
 
 - `src/serveur.js` : serveur, comptes, base de données, règles d’écriture

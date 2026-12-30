@@ -341,9 +341,9 @@ const MOTG = { P: 'En attente chantier', S: 'Sortie', R: 'Retour chantier', E: '
 const genre = m => m.r === 'retour' ? 'R' : m.r === 'initial' ? 'D' : m.t === 'I' || ['import', 'zero'].includes(m.r) ? 'I' : m.g && P[m.g]?.statut === 'attente' && !K.annules.has(m.id) ? 'P' : m.t;
 const motGenre = m => genre(m) === 'S' && m.h ? 'Départ chantier' : MOTG[genre(m)];
 const choixJ = (id, l, o) => `<label for="${id}">${l}<select id="${id}" data-f="${id}">${Object.entries(o).sort(([a], [b]) => (a !== '') - (b !== '')).map(([k, t]) => `<option value="${esc(k)}"${filtre[id] === k ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
-function saisies() {
+function saisies(dates) {
   const q = filtre.jq.trim(), p = plat(q), t = filtre.jt, auj = Calc.jour(Date.now()), du = { 0: auj, 6: auj - 6, 29: auj - 29 }[filtre.jd];
-  return [...mvts, ...adrs].filter(m => m.t !== 'X' && (!t || (t === 'C' ? genre(m) === 'S' && m.h : t === 'S' ? 'SP'.includes(genre(m)) : genre(m) === t)) && (!filtre.ju || m.u === filtre.ju) && (du === undefined || Calc.jour(m.d) >= du) && (filtre.jd !== 'jour' || !filtre.jj || isoJ(m.d) === filtre.jj) && (!q || trouve(m.i, q) || plat([m.c, m.h, m.av, m.ap, P[m.g]?.lieu].filter(Boolean).join(' ')).includes(p))).sort((a, b) => b.d - a.d);
+  return [...mvts, ...adrs].filter(m => m.t !== 'X' && (!t || (t === 'C' ? genre(m) === 'S' && m.h : t === 'S' ? 'SP'.includes(genre(m)) : genre(m) === t)) && (!filtre.ju || m.u === filtre.ju) && (dates ? isoJ(m.d) >= dates.du && isoJ(m.d) <= dates.au : (du === undefined || Calc.jour(m.d) >= du) && (filtre.jd !== 'jour' || !filtre.jj || isoJ(m.d) === filtre.jj)) && (!q || trouve(m.i, q) || plat([m.c, m.h, m.av, m.ap, P[m.g]?.lieu].filter(Boolean).join(' ')).includes(p))).sort((a, b) => b.d - a.d);
 }
 const precision = m => P[m.g] ? `rangé : ${P[m.g].lieu}${P[m.g].statut === 'pris' ? `, départ : ${nomU(P[m.g].pu)} le ${dt(P[m.g].pd)}` : ''}` : m.r && !['conso', 'achat', 'compte', 'retour', 'initial'].includes(m.r) ? MOTIF[m.r] : '';
 function ligneMvt(m, avecArt) {
@@ -427,6 +427,13 @@ ${ch('prix', 'Prix d’achat unitaire, en €', nv(x.prix), DEC)}${ch('lot', 'Co
 <div class="gr" id="bauto">${ch('consoMois', 'Consommation estimée par mois', nv(x.consoMois), DEC, 'Sert jusqu’à 28 jours d’historique.')}<label for="f-svc">Taux de service<small>Par défaut, selon la classe</small><select id="f-svc" name="svc"><option value="">Selon la classe</option>${Object.keys(Calc.Z).map(Number).sort((p, q) => p - q).map(z => `<option value="${z}"${x.svc === z ? ' selected' : ''}>${nb(z)} %</option>`).join('')}</select></label>${ch('delai', 'Délai propre à l’article, en jours', nv(x.delai), DEC, 'Vide : délai du fournisseur.')}${ch('ecart', 'Écart habituel du délai, en jours', nv(x.ecart), DEC, 'Vide : celui du fournisseur.')}</div>
 <div class="gr" id="bman">${ch('ss', 'Stock de sécurité', nv(x.ss), DEC)}${ch('mini', 'Commander à partir de', nv(x.mini), DEC)}${ch('maxi', 'Recompléter jusqu’à', nv(x.maxi), DEC)}</div></fieldset>
 <p class="err g" role="alert"></p><div class="pied"><button class="p">${a.id ? 'Enregistrer les modifications' : 'Ajouter l’article'}</button>${a.id ? `<button type="button" data-a="archiver" data-id="${esc(a.id)}">${x.archive ? 'Réactiver' : 'Archiver'}</button>` : ''}</div></form>`; },
+  export: () => { const E = D.reglages.erp || {}, der = faitsErp().sort((a, b) => a.le - b.le).pop(), auj = isoJ(Date.now()), g = E.t || 'SR';
+    return `<form data-s="export" novalidate>${tet('Exporter vers Excel')}<fieldset><legend>Quel fichier ?</legend><div class="seg"><label><input type="radio" name="quoi" id="f-qe" value="erp" checked>Pour l’ERP</label><label><input type="radio" name="quoi" id="f-qh" value="histo">Historique complet</label></div></fieldset>
+<div class="gr">${ch('du', 'Du', der ? der.au : auj.slice(0, 8) + '01', `type="date" max="${auj}"`)}${ch('au', 'Au', auj, `type="date" max="${auj}"`)}</div>
+<div id="berp" class="berp"><fieldset><legend>Quelles saisies ?</legend>${Object.entries(GERP).map(([k, t]) => `<label class="coche"><input type="checkbox" name="g" id="f-g${k}" value="${k}"${g.includes(k) ? ' checked' : ''}><span>${t}${k === 'E' ? '<small>Seulement si la livraison n’est pas déjà saisie dans l’ERP</small>' : ''}</span></label>`).join('')}</fieldset>
+<div class="gr">${ch('doc', 'N° document', E.doc, 'maxlength="20"')}${ch('mag', 'Code magasin', E.mag, 'maxlength="10"')}${ch('unite', 'Code unité', E.unite || 'PCE', 'maxlength="10"')}</div>
+${der ? `<div class="note"><p>Dernier fichier : ${dt(der.le)}, ${plur(der.n, 'ligne')}, par ${esc(nomU(der.u))}.</p><button type="button" class="l" data-a="annuleexp" data-id="${esc(der.id)}"${wr()}>Il n’a pas servi : reprendre ces saisies</button></div>` : ''}</div>
+<p class="note" id="apercu" aria-live="polite"></p><p class="err g" role="alert"></p><div class="pied"><button class="p"${wr()}>Créer le fichier</button></div></form>`; },
   endroit: a => `<form data-s="endroit" novalidate>${tet('Changer l’endroit')}<div><p><strong>${esc(P[a.id].h)}</strong></p>${plaqueP(P[a.id])}</div>${ch('en', 'Où rangez-vous le matériel ?', '', 'maxlength="60" list="l-en"', 'Exemple : étagère 3, palette B')}${listeEn()}<p class="err g" role="alert"></p><div class="pied"><button class="p"${wr()}>Enregistrer</button></div></form>`,
   lieu: a => `<form data-s="lieu" novalidate>${tet('Changer l’adresse')}<div><p><strong>${esc(art(a.i).nom)}</strong></p>${plaque(a.i)}</div>${ch('vers', 'Nouvelle adresse', '', 'maxlength="60" list="l-adr" autocapitalize="characters"', 'Choisissez ou écrivez.')}${listeAdr()}<p class="err g" role="alert"></p><div class="pied"><button class="p"${wr()}>Enregistrer</button></div></form>`,
   adresse: a => { const l = (adresses()[a.c] || []).sort(tri); return `<form data-s="adresse" novalidate>${tet('Adresse')}<div class="fiche" style="gap:8px"><span class="plaque">${esc(a.c)}</span>${detailAdr(a.c) ? `<p class="s">${esc(detailAdr(a.c))}</p>` : ''}</div>${l.length ? `<div><h3>${plur(l.length, 'article')}</h3><ul>${l.map(i => `<li><a class="li" href="${lien(i)}"><span class="n">${esc(art(i).nom)}</span><span class="d q">${qu(K.R[i].stock, i)}</span></a></li>`).join('')}</ul></div>${ch('vers', l.length > 1 ? 'Déplacer tous ces articles vers' : 'Déplacer cet article vers', '', 'maxlength="60" list="l-adr"', 'Choisissez dans la liste, ou écrivez une nouvelle adresse.')}${listeAdr()}` : '<p>Aucun article à cette adresse.</p>'}<p class="err g" role="alert"></p>${l.length || creees()[a.c] ? `<div class="pied">${l.length ? `<button class="p"${wr()}>Déplacer</button>` : `<button type="button" class="d" data-a="supradr" data-c="${esc(a.c)}"${wr()}>Supprimer l’adresse</button>`}</div>` : ''}</form>`; },
@@ -469,6 +476,7 @@ dlg.addEventListener('input', () => { if (F) F.touche = true; });
 dlg.addEventListener('click', e => { if (e.target === dlg && !dlg.querySelector('form')) ferme(); });
 const V = n => dlg.querySelector(`[name="${n}"]:checked`)?.value ?? dlg.querySelector(`[name="${n}"]:not([type=radio])`)?.value ?? '';
 function adapte() {
+  if (F?.kind === 'export') majExport();
   if (F?.kind === 'mouvement') { const t = V('t'); $('#lq').textContent = { S: 'Quantité sortie', E: 'Quantité entrée', I: 'Quantité comptée' }[t]; $('#br').hidden = t === 'I'; $('#bp').hidden = t !== 'E'; const s = $('#f-r'), k = s.dataset.t; if (k !== t && MOTS[t]) { s.innerHTML = MOTS[t].map(m => `<option value="${m}">${MOTIF[m]}</option>`).join(''); s.dataset.t = t; } $('#bh').hidden = !(t === 'S' || (t === 'E' && s.value === 'retour')); }
   if (F?.kind === 'article') { const m = V('mode') === 'manuel'; $('#bauto').hidden = m; $('#bman').hidden = !m; $('#bnf').hidden = V('four') !== '+'; }
 }
@@ -519,7 +527,18 @@ function lisTableau(t) {
 }
 async function sauve(nom, feuille, colonnes, lignes) {
   oblige(lignes.length, 'Il n’y a rien à exporter.'); oblige(dl, 'Votre navigateur ne permet pas d’enregistrer le fichier.'); await chargeExcel();
-  try { await dl.save({ filename: `${nom}-${isoJ(Date.now())}.xlsx`, data: ecrisExcel(feuille, colonnes, lignes) }); toast(`Fichier Excel prêt : ${plur(lignes.length, 'ligne')}.`); } catch (e) { if (e.code !== 'declined') throw { saisie: 'Le fichier n’a pas pu être enregistré. Réessayez.' }; }
+  return enregistre(nom, ecrisExcel(feuille, colonnes, lignes), lignes.length);
+}
+async function enregistre(nom, data, n) { try { await dl.save({ filename: `${nom}-${isoJ(Date.now())}.xlsx`, data }); toast(`Fichier Excel prêt : ${plur(n, 'ligne')}.`); return true; } catch (e) { if (e.code !== 'declined') throw { saisie: 'Le fichier n’a pas pu être enregistré. Réessayez.' }; return false; } }
+// Export vers l’ERP : réglages gardés pour la fois suivante, et liste des exports déjà faits pour ne rien écrire deux fois.
+const faitsErp = () => Object.entries(D.reglages.erp?.x || {}).filter(([, e]) => e).map(([id, e]) => ({ ...e, id })).sort((a, b) => a.d - b.d);
+const GERP = { S: 'Sorties', R: 'Retours chantier', E: 'Livraisons', I: 'Écarts d’inventaire' };
+const choixErp = () => ({ du: V('du'), au: V('au'), t: [...dlg.querySelectorAll('[name=g]:checked')].map(e => e.value).join('') });
+const redessineExp = () => { if (F?.kind !== 'export') return; donnees(); dlg.innerHTML = FEN_.export(); adapte(); $('#f-du').focus(); };
+function majExport() {
+  const nav = V('quoi') === 'erp'; $('#berp').hidden = !nav; const o = choixErp(), a = $('#apercu'), bon = o.du && o.au && o.du <= o.au; if (!bon) { a.textContent = 'Choisissez les deux dates.'; return; }
+  if (!nav) { a.textContent = `${plur(saisies(o).length, 'saisie')} dans le fichier.${filtre.jq || filtre.jt || filtre.ju ? ' La recherche et les filtres de la page s’appliquent.' : ''}`; return; }
+  const r = Calc.erp(mvts, faitsErp(), o, isoJ); a.textContent = [`${plur(r.L.length, 'ligne')} dans le fichier.`, r.deja && `${plur(r.deja, 'saisie')} déjà ${r.deja > 1 ? 'exportées, laissées' : 'exportée, laissée'} de côté.`, r.avant && `${plur(r.avant, 'saisie')} avant ces dates, jamais ${r.avant > 1 ? 'exportées' : 'exportée'}.`].filter(Boolean).join(' ');
 }
 const texteCde = id => { const c = D.commandes[id], L = F?.kind === 'commande' && $('#lignes') ? [...dlg.querySelectorAll('[data-l]')].map(e => ({ i: e.dataset.l, q: num(e.value) || 0 })).filter(l => l.q > 0) : K.O[id].lignes; return `Commande ${c.num}\n\nBonjour,\n\nMerci de nous livrer :\n` + L.map(l => `- ${art(l.i).refF || art(l.i).ref ? (art(l.i).refF || art(l.i).ref) + ' : ' : ''}${art(l.i).nom}, ${nb(l.q)} ${art(l.i).unite || ''}`).join('\n') + '\n\nMerci de confirmer la date de livraison.\n' + moi.nom; };
 /* ---------- Actions ---------- */
@@ -605,9 +624,11 @@ const ACT = {
   imprimer: () => ouvre('imprimer'),
   exporter: () => sauve('stock', 'Stock', [['Nom', 46], ['Référence', 15], ['Référence fournisseur', 18], ['Adresse', 13], ['Stock', 10], ['Unité', 10], ['État', 20], ['Fournisseur', 24], ['Prix', 10], ['Délai', 10], ['Conditionnement', 18], ['Conso mois', 11], ['Classe', 10], ['Sécurité', 11], ['Point de commande', 14], ['Niveau cible', 11], ['En commande', 13], ['À commander', 13]],
     actifs().sort(tri).map(i => { const a = art(i), r = K.R[i]; return [a.nom, a.ref, a.refF, a.lieu, r.stock, a.unite, ETAT[r.etat], a.four ? nomF(a.four) : '', Calc.net(r.pmp) || '', r.L, a.lot || 1, Calc.net(r.d * 30), r.abc, r.ss, r.rop, r.cible, r.encours, r.acmd]; })),
-  // Exactement ce que la page montre : la recherche et les filtres choisis s’appliquent.
-  exporterj() {
-    const L = saisies(), an = L.some(m => K.annules.has(m.id));
+  exporterj: () => ouvre('export'),
+  async annuleexp(d) { const e = D.reglages.erp.x[d.id]; await base.merge('reglages', 'erp', { x: { [d.id]: null } }); redessineExp(); toast('Ces saisies seront dans le prochain fichier.', ['Remettre', () => garde(async () => { await base.merge('reglages', 'erp', { x: { [d.id]: e } }); redessineExp(); })]); },
+  // Tout l’historique entre deux dates ; la recherche et les autres filtres de la page s’appliquent.
+  histoexcel(o) {
+    const L = saisies(o), an = L.some(m => K.annules.has(m.id));
     return sauve('historique', 'Historique', [['Date', 13, 'date'], ['Heure', 10, 'heure'], ['Type de saisie', 23], ['Article', 46], ['Numéro', 15], ['Quantité', 12], ['Unité', 10], ['Stock compté', 12], ['Chantier', 24], ['Ancienne adresse', 15], ['Nouvelle adresse', 15], ['Personne', 20], ['Précision', 26], ['Commentaire', 30], ['Annulé', 11]],
       L.map(m => [m.d, m.d, motGenre(m), art(m.i).nom, art(m.i).ref, m.t === 'A' ? '' : m.q, m.t === 'A' ? '' : art(m.i).unite, m.n, m.h, m.av, m.ap, nomU(m.u), precision(m), m.c, an ? K.annules.has(m.id) ? 'Oui' : 'Non' : '']));
   },
@@ -656,6 +677,15 @@ const ENV = {
   async four() { const nom = V('nom').trim(); oblige(nom, 'Donnez un nom au fournisseur.', 'f-nom'); await base.merge('fournisseurs', F.arg.id || uid8(), { nom, mail: V('mail').trim(), tel: V('tel').trim(), delai: pos('delai', 'Délai'), ecart: pos('ecart', 'Écart') }); ferme(); toast('Fournisseur enregistré.'); },
   async creeadr() { const l = serieAdr(), deja = creees(), n = l.filter(c => !deja[c]); oblige(n.length, l.length > 1 ? 'Ces adresses existent déjà.' : 'Cette adresse existe déjà.'); await base.merge('reglages', 'adresses', { l: Object.fromEntries(n.map(c => [c, 1])) }); ferme(); toast(n.length > 1 ? `${nb(n.length)} adresses créées.` : `Adresse ${n[0]} créée.`); },
   async adresse() { const c = F.arg.c, l = adresses()[c] || [], v = vers(); oblige(v !== c, 'Choisissez une autre adresse.', 'f-vers'); const pose = x => base.articles(Object.fromEntries(l.map(i => [i, { lieu: x }]))); await pose(v); ferme(); toast(`${plur(l.length, 'article')} à l’adresse ${v}.`, ['Annuler', () => garde(() => pose(c))]); },
+  async export() {
+    donnees(); const o = choixErp(); oblige(o.du, 'Choisissez la première date.', 'f-du'); oblige(o.au, 'Choisissez la dernière date.', 'f-au'); oblige(o.du <= o.au, 'La dernière date est avant la première.', 'f-au');
+    if (V('quoi') !== 'erp') { await ACT.histoexcel(o); ferme(); return; }
+    oblige(o.t, 'Cochez au moins une sorte de saisie.'); const c = {}; for (const [k, m] of [['doc', 'le numéro de document'], ['mag', 'le code magasin'], ['unite', 'le code unité']]) { c[k] = V(k).trim().toUpperCase(); oblige(c[k], `Écrivez ${m}.`, 'f-' + k); }
+    const { L } = Calc.erp(mvts, faitsErp(), o, isoJ); oblige(L.length, 'Aucune nouvelle saisie entre ces dates.'); const sans = [...new Set(L.filter(l => !art(l.i).ref).map(l => art(l.i).nom))]; oblige(!sans.length, `Sans numéro, l’ERP ne reconnaît pas l’article. Ajoutez la référence de : ${sans.slice(0, 3).join(', ')}${sans.length > 3 ? '…' : ''}`);
+    oblige(dl, 'Votre navigateur ne permet pas d’enregistrer le fichier.'); await chargeExcel(); const fin = mvts.reduce((a, m) => Math.max(a, m.d), 0), un = i => { const u = (art(i).unite || '').trim(); return !u || /^pi[eè]ces?$/i.test(u) ? c.unite : u.toUpperCase().slice(0, 10); };
+    const t = ecrisErp(['Gestion de stock', `Feuille article : ${dt(Date.now())}`], L.map(l => [new Date(l.d), l.q < 0 ? 'Négatif (ajust.)' : 'Positif (ajust.)', c.doc, art(l.i).ref, Math.abs(l.q), art(l.i).nom.slice(0, 50), c.mag, un(l.i)]));
+    if (await enregistre('feuille-article', t, L.length)) { await base.merge('reglages', 'erp', { ...c, t: o.t, x: { [uid8()]: { d: fin, du: o.du, au: o.au, t: o.t, u: moi.id, n: L.length, le: Date.now() } } }); ferme(); }
+  },
   async endroit() { const t = V('en').trim(); oblige(t, 'Écrivez où le matériel est rangé.', 'f-en'); await base.merge('preparations', F.arg.id, { lieu: t }); ferme(); toast(`Rangé ici : ${t}.`); },
   async lieu() { const i = F.arg.i, v = vers(); await base.merge('articles', i, { lieu: v }); ferme(); toast(`Nouvelle adresse : ${v}.`); },
   async delais() { const L = []; for (const e of dlg.querySelectorAll('[data-dl]')) { const v = e.value.trim() ? num(e.value) : null; oblige(!e.value.trim() || (v !== null && v >= 0), 'Indiquez un nombre de jours, ou laissez vide.', e.id); if (v !== (D.fournisseurs[e.dataset.dl].delai ?? null)) L.push([e.dataset.dl, v]); } for (const [f, delai] of L) await base.merge('fournisseurs', f, { delai }); ferme(); toast(L.length ? `${plur(L.length, 'délai')} enregistré${L.length > 1 ? 's' : ''}.` : 'Aucun changement.'); },

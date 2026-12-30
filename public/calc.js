@@ -105,6 +105,20 @@
   }
   // Ce qui mérite de prévenir quelqu’un : plus rien d’un article qui sert, ou commande à passer d’après la consommation.
   const alerte = r => r.stock <= 0 && (r.derSortie !== null || r.regle) ? 'rupture' : r.stock > 0 && (r.etat === 'critique' || r.acmd > 0) ? 'bientot' : null;
-  const api = { calcule, alerte, applique, parDate, jour, net, Z, CONF, FEN, JOUR };
+  // Lignes à recopier dans l’ERP. Une saisie déjà partie n’y revient jamais ; annulée après son départ, elle part en sens inverse.
+  // faits : exports déjà créés { d: dernière saisie connue, du, au, t: genres }. jourDe donne le jour « 2026-12-30 » d’une date.
+  const genreErp = m => m.t === 'I' ? 'I' : ['import', 'zero', 'initial'].includes(m.r) ? '' : m.r === 'retour' ? 'R' : m.t;
+  const dansErp = (e, g, d, j) => e.t.includes(g) && d <= e.d && j >= e.du && j <= e.au;
+  function erp(mvts, faits, { du, au, t }, jourDe) {
+    const L = [], ann = new Map(); let deja = 0, avant = 0; for (const m of mvts) if (m.t === 'X') ann.set(m.a, m);
+    for (const m of mvts) {
+      if (m.t === 'X' || !m.q) continue; const g = genreErp(m); if (!g || !t.includes(g)) continue;
+      const x = ann.get(m.id), j = jourDe(m.d), parti = faits.some(e => dansErp(e, g, m.d, j) && !(x && x.d <= e.d));
+      if (!x) { if (parti) { if (j >= du && j <= au) deja++; } else if (j >= du && j <= au) L.push({ i: m.i, q: m.q, d: m.d }); else if (j < du) avant++; }
+      else if (parti) { const k = jourDe(x.d); if (!faits.some(e => dansErp(e, g, x.d, k))) { if (k >= du && k <= au) L.push({ i: m.i, q: -m.q, d: x.d, retour: true }); else if (k < du) avant++; } }
+    }
+    return { L: L.sort((a, b) => a.d - b.d), deja, avant };
+  }
+  const api = { erp, calcule, alerte, applique, parDate, jour, net, Z, CONF, FEN, JOUR };
   root.Calc = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
