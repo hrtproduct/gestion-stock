@@ -40,7 +40,7 @@ Les adresses actuelles, comme `TR2-D6`, restent valables. L’écran **Adresses*
 
 La première page propose trois entrées :
 
-- **Utilisateur** : chercher un article et faire des sorties, avec un panier ;
+- **Utilisateur** : chercher un article et faire des sorties, avec un panier et le chantier, nom ou numéro ;
 - **Administrateur**, avec mot de passe : tout, dont les commandes, les articles, les comptes et les réglages ;
 - **Inventaire**, ouvert à tous : entrées, sorties, comptage, et changement d’adresse.
 
@@ -52,7 +52,7 @@ Dans ce cas le stock s’arrête à 0, l’article passe « À recompter », et 
 
 ## Alertes
 
-Le seuil se calcule d’après les sorties, le délai du fournisseur et le conditionnement, après 7 jours de suivi. Les articles concernés apparaissent sous « Bientôt en rupture » et « Rupture ».
+Le seuil se calcule d’après les sorties, le délai du fournisseur et le conditionnement, quand l’article est sorti assez souvent : 3 jours de sortie en 28 jours, ou 5 pour un article suivi depuis moins longtemps. Les articles concernés apparaissent sous « Bientôt en rupture » et « Rupture ».
 
 Délais et conditionnements se remplissent au fil du temps : **À faire**, « Délais à renseigner », ou la page de l’article. Tant qu’un délai est vide, celui des **Réglages** sert.
 
@@ -72,5 +72,6 @@ Ce dépôt est public : n’y mettez jamais de sauvegarde, d’export Navision, 
 - `public/commun.js` : erreurs de saisie et taille du texte ; `public/hors-ligne.js` : ouverture sans réseau (ne garde jamais les données)
 - `public/police/` : Atkinson Hyperlegible Next, Braille Institute (licence SIL OFL 1.1)
 - `UX-UI-REFERENCE/` : règles suivies par l’interface ; `AUDIT-UX.md` : note obtenue et ce qui reste à vérifier
-- `public/vendor/` : lecteur Excel SheetJS 0.18.5 (licence Apache 2.0)
-- `tests/` : `npm install`, `npm test`, et `node tests/navigateur.js` avec Playwright
+- `public/excel.js` : lecture des fichiers `.xlsx`, sans programme extérieur ; l’ancien format `.xls` n’est pas lu
+- `docs/` : audit, formules, sources, tests et suite prévue ; `CHANGELOG.md` : ce qui a changé
+- `tests/` : `npm install`, `npm test`, `node tests/simulation.js` pour vérifier les seuils, et `node tests/navigateur.js` avec Playwright

@@ -1,0 +1,19 @@
+# Changements
+
+## 30 décembre 2026
+
+### Ajouté
+- Nom ou numéro de chantier sur les sorties : panier, historique, export.
+- Rappel de sauvegarde tous les 30 jours, et trois chiffres sur l’état du stock.
+- Tests de restauration et de simulation, dossier `docs/`, `CLAUDE.md`.
+
+### Corrigé
+- Un comptage fait foi : annuler un mouvement plus ancien ne change plus le stock compté.
+- Mouvements d’un même envoi toujours dans le bon ordre.
+- Mouvement refusé sur un article inconnu, sauvegarde abîmée refusée.
+- Point de commande relevé du dépassement moyen.
+- Aucun seuil sans assez de sorties ; un retour de chantier ne compte plus comme consommé.
+- Classement ABC utilisable sans prix.
+
+### Retiré
+- Bibliothèque SheetJS, et avec elle la lecture des anciens fichiers `.xls`.

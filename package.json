@@ -6,7 +6,7 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
-    "test": "node tests/calculs.js && node tests/serveur.js"
+    "test": "node tests/calculs.js && node tests/serveur.js && node tests/restauration.js"
   },
   "devDependencies": { "wrangler": "4.177.0" },
   "cloudflare": {

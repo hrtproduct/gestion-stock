@@ -94,12 +94,16 @@ const arr = x => Math.round(x * 1000) / 1000, nombre = x => typeof x === 'number
 function* mouvements() { for (const { data } of M.journal.values()) for (const [id, m] of Object.entries(data.m)) yield [id, m]; }
 function ecrisJournal(doc, v, u) {
   verif(objet(v?.m), 'Mouvement incomplet.'); const L = Object.entries(v.m); verif(L.length && L.length <= 400, 'Trop de mouvements en une fois.');
-  const tous = new Map(mouvements()), annules = new Set(), stock = {}; for (const m of tous.values()) if (m.t === 'X') annules.add(m.a);
-  const veut = new Set(L.map(([, m]) => m?.i)); for (const [id, m] of tous) if (veut.has(m.i) && m.t !== 'X' && !annules.has(id)) stock[m.i] = arr((stock[m.i] || 0) + m.q + (m.k || 0));
+  const tous = new Map(mouvements()), annules = new Set(), stock = {}; for (const m of tous.values()) if (m.t === 'X') annules.add(m.a); let der = 0; for (const m of tous.values()) if (m.d > der) der = m.d;
+  const veut = new Set(L.map(([, m]) => m?.i)); const vifs = [...tous].filter(([id, m]) => veut.has(m.i) && m.t !== 'X' && !annules.has(id)).map(([id, m]) => ({ ...m, id })).sort(Calc.parDate), refait = i => { stock[i] = vifs.filter(m => m.i === i && !annules.has(m.id)).reduce(Calc.applique, 0); };
+  for (const m of vifs) stock[m.i] = Calc.applique(stock[m.i] || 0, m);
+  const connus = new Set([...M.articles.values()].flatMap(d => Object.keys(d.data.m)));
   const neuf = {};
   for (const [id, m] of L) {
     verif(ID.test(id) && objet(m) && typeof m.i === 'string' && ID.test(m.i), 'Mouvement incomplet.'); if (tous.has(id)) continue; // déjà reçu : nouvel envoi du même mouvement
-    const o = { t: m.t, i: m.i, u: u.id, d: Date.now() }, s = stock[m.i] || 0;
+    verif(connus.has(m.i) || MOTIFS.ADMIN.includes(m.r), 'Cet article n’existe plus.');
+    // Deux mouvements n’ont jamais la même heure : leur ordre reste sûr, même enregistrés d’un seul coup.
+    const o = { t: m.t, i: m.i, u: u.id, d: der = Math.max(Date.now(), der + 1) }, s = stock[m.i] || 0;
     if (m.t === 'X') { const v = tous.get(m.a); verif(v && v.t !== 'X' && v.i === m.i, 'Mouvement à annuler introuvable.'); if (v.u !== u.id) peut(u, 'inventaire'); if (annules.has(m.a)) continue; o.a = m.a; o.q = 0; }
     else if (m.t === 'I') { peut(u, 'inventaire'); verif(nombre(m.n) && m.n >= 0, 'Quantité comptée non valable.'); o.n = arr(m.n); o.q = arr(m.n - s); o.r = 'compte'; }
     else {
@@ -111,9 +115,9 @@ function ecrisJournal(doc, v, u) {
       else if (m.t === 'S') verif(-o.q <= s || m.r === 'import', `Il n’en reste que ${String(s).replace('.', ',')} en stock : quelqu’un vient peut-être d’en prendre.`, 'stock', 409);
       if (nombre(m.p) && m.p >= 0) o.p = m.p; if (m.o !== undefined) { verif(M.commandes.has(m.o), 'Commande introuvable.'); o.o = m.o; }
     }
-    if (m.c) o.c = String(m.c).slice(0, 200); stock[m.i] = arr(s + o.q + (o.k || 0)); neuf[id] = o;
+    if (m.c) o.c = String(m.c).slice(0, 200); if (m.t === 'S' && m.h) { const h = String(m.h).trim().slice(0, 60); if (h) o.h = h; } neuf[id] = o; if (o.t === 'X') { annules.add(o.a); refait(m.i); } else { vifs.push({ ...o, id }); stock[m.i] = Calc.applique(s, o); }
   }
-  return range('journal', doc, { m: { ...(M.journal.get(doc)?.data.m), ...neuf } });
+  const n = { m: { ...(M.journal.get(doc)?.data.m), ...neuf } }; verif(JSON.stringify(n).length < 1e6, 'Document trop volumineux.'); return range('journal', doc, n);
 }
 const STATUTS = ['brouillon', 'envoyee', 'soldee', 'annulee'];
 // Changer l’adresse d’articles qui existent, et rien d’autre : ouvert à tous.
@@ -129,7 +133,7 @@ function ecris({ op, c, id, v }, u) {
 }
 function restaure(s) {
   verif(objet(s) && s.format === 'gestion-stock-1' && objet(s.docs), 'Ce fichier n’est pas une sauvegarde de l’application.'); verif(!M.articles.size && !M.journal.size, 'La base contient déjà des articles : la sauvegarde ne se charge que dans une base vide.', 'refus', 409);
-  const L = []; for (const c of ['articles', 'fournisseurs', 'commandes', 'journal', 'reglages']) for (const [id, d] of Object.entries(s.docs[c] || {})) { verif(ID.test(id) && objet(d) && (!['articles', 'journal'].includes(c) || objet(d.m)), 'Sauvegarde abîmée : rien n’a été chargé.'); L.push([c, id, d]); }
+  const L = []; for (const c of ['articles', 'fournisseurs', 'commandes', 'journal', 'reglages']) for (const [id, d] of Object.entries(s.docs[c] || {})) { verif(ID.test(id) && objet(d) && (!['articles', 'journal'].includes(c) || objet(d.m) && Object.values(d.m).every(m => objet(m) && (c === 'articles' || typeof m.i === 'string' && nombre(m.q) && Number.isFinite(m.d)))), 'Sauvegarde abîmée : rien n’a été chargé.'); L.push([c, id, d]); }
   ctx.storage.transactionSync(() => { for (const [c, id, d] of L) insDoc.run(c, id, 1, JSON.stringify(d)); });
   for (const [c, id, d] of L) M[c].set(id, { v: 1, data: d }); diffuse({ recharge: true });
 }
@@ -225,7 +229,7 @@ const ADMIN = {
     ecrisPrive('mail', { mails, expediteur, cle, actif }); if (actif) { ecrisPrive('dernier', null); await ctx.storage.setAlarm(Date.now() + Math.min(DELAI, 60e3)); } else await ctx.storage.deleteAlarm(); return vueMail();
   },
   async 'POST /api/alertes/essai'(req, res, u) { freine('essai', 10); rate('essai'); await envoieMail(reglageMail(), 'Stock : e-mail d’essai', `Bonjour,\n\nLes alertes de stock arriveront à cette adresse.\n\nEssai lancé par ${u.nom}.`); return {}; },
-  'GET /api/sauvegarde'(req, res) { res.setHeader('Content-Disposition', `attachment; filename="sauvegarde-stock-${new Date().toISOString().slice(0, 10)}.json"`); return { format: 'gestion-stock-1', date: new Date().toISOString(), docs: Object.fromEntries(COLL.map(c => [c, Object.fromEntries([...M[c]].map(([i, d]) => [i, d.data]))])) }; },
+  'GET /api/sauvegarde'(req, res, u) { range('reglages', 'sauvegarde', { d: Date.now(), u: u.id }); res.setHeader('Content-Disposition', `attachment; filename="sauvegarde-stock-${new Date().toISOString().slice(0, 10)}.json"`); return { format: 'gestion-stock-1', date: new Date().toISOString(), docs: Object.fromEntries(COLL.map(c => [c, Object.fromEntries([...M[c]].map(([i, d]) => [i, d.data]))])) }; },
   async 'POST /api/restaurer'(req) { restaure(await corps(req, 20e6)); return {}; }
 };
 async function traite(brut) {
