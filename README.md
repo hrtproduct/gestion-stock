@@ -48,6 +48,7 @@ Les adresses actuelles, comme `TR2-D6`, restent valables. L’écran **Adresses*
 
 - **Sortie** : sorties et retours de chantier, avec un panier et le chantier, nom ou numéro (facultatif) ;
 - **Entrée** : livraisons, avec un panier séparé ;
+- **Chantiers préparés** : mettre du matériel de côté pour un chantier et noter où il est rangé. Le stock baisse tout de suite, le matériel est « en attente chantier » jusqu’à ce que l’ouvrier touche « J’ai pris le matériel » ;
 - **Inventaire** : comptage et changement d’adresse ;
 - **Historique** : retrouver toutes les saisies, par type (sortie, départ et retour chantier, entrée, inventaire, changement d’adresse), date, personne, article, adresse ou chantier ;
 - **Réglages**, pour l’administrateur seulement : tout, dont les commandes, les articles, les comptes et les réglages.

@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS prive(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS signales(i TEXT PRIMARY KEY, etat TEXT);`);
 
 /* ---------- Documents : en mémoire, écrits aussitôt dans la base ---------- */
-const COLL = ['articles', 'fournisseurs', 'commandes', 'journal', 'adressages', 'connexions', 'reglages'];
+const COLL = ['articles', 'fournisseurs', 'commandes', 'journal', 'adressages', 'preparations', 'connexions', 'reglages'];
 const M = Object.fromEntries(COLL.map(c => [c, new Map()]));
 for (const r of bd.prepare('SELECT * FROM docs').all()) M[r.c]?.set(r.id, { v: r.v, data: JSON.parse(r.data) });
 const insDoc = bd.prepare('INSERT INTO docs VALUES(?,?,?,?) ON CONFLICT(c,id) DO UPDATE SET v=excluded.v, data=excluded.data');
@@ -118,7 +118,10 @@ function ecrisJournal(doc, v, u) {
       else if (m.t === 'S') verif(-o.q <= s || m.r === 'import', `Il n’en reste que ${String(s).replace('.', ',')} en stock : quelqu’un vient peut-être d’en prendre.`, 'stock', 409);
       if (nombre(m.p) && m.p >= 0) o.p = m.p; if (m.o !== undefined) { verif(M.commandes.has(m.o), 'Commande introuvable.'); o.o = m.o; }
     }
-    if (m.c) o.c = String(m.c).slice(0, 200); if ((m.t === 'S' || m.r === 'retour') && m.h) { const h = String(m.h).trim().slice(0, 60); if (h) o.h = h; } neuf[id] = o; if (o.t === 'X') { annules.add(o.a); refait(m.i); } else { vifs.push({ ...o, id }); stock[m.i] = Calc.applique(s, o); }
+    if (m.c) o.c = String(m.c).slice(0, 200); if ((m.t === 'S' || m.r === 'retour') && m.h) { const h = String(m.h).trim().slice(0, 60); if (h) o.h = h; }
+    // Matériel mis de côté pour un chantier : le stock baisse tout de suite, l’ouvrier vient le prendre plus tard.
+    if (m.g !== undefined && m.t === 'S') { const p = typeof m.g === 'string' && M.preparations.get(m.g)?.data; verif(p && m.r === 'conso', 'Préparation introuvable.'); verif(p.statut === 'attente', p.statut === 'pris' ? 'Le matériel de ce chantier a déjà été pris. Faites une nouvelle préparation.' : 'Cette préparation a été annulée.', 'stock', 409); o.g = m.g; o.h = p.h; }
+    neuf[id] = o; if (o.t === 'X') { annules.add(o.a); refait(m.i); } else { vifs.push({ ...o, id }); stock[m.i] = Calc.applique(s, o); }
   }
   const n = { m: { ...(M.journal.get(doc)?.data.m), ...neuf } }; verif(JSON.stringify(n).length < 1e6, 'Document trop volumineux.'); return range('journal', doc, n);
 }
@@ -129,6 +132,13 @@ function noteAdresses(old, n, u) {
   const neuf = Object.fromEntries(L.map(([i, a]) => [crypto.randomBytes(8).toString('hex'), { i, u: u.id, d, av: String(old.m[i].lieu || '').slice(0, 60), ap: String(a.lieu || '').slice(0, 60) }]));
   const id = mois + '_' + k; range('adressages', id, { m: { ...M.adressages.get(id)?.data.m, ...neuf } });
 }
+// Préparation de chantier : le nom du chantier et l’endroit où le matériel attend. Le serveur note qui prépare et qui prend.
+function prepare(n, old, u) {
+  const t = x => String(x || '').trim().replace(/\s+/g, ' ').slice(0, 60), h = old?.h || t(n.h), lieu = t(n.lieu);
+  verif(h, 'Indiquez le chantier.'); verif(lieu, 'Indiquez où le matériel est rangé.'); verif(['attente', 'pris', 'annulee'].includes(n.statut), 'Écriture non valable.');
+  if (old) { verif(old.statut !== 'annulee' || n.statut === 'annulee', 'Cette préparation a été annulée.', 'refus', 409); verif(!(old.statut === 'pris' && n.statut === 'annulee'), 'Le matériel de ce chantier a déjà été pris.', 'refus', 409); }
+  const p = { h, lieu, statut: n.statut, u: old?.u || u.id, d: old?.d || Date.now() }; if (p.statut !== 'attente') Object.assign(p, old?.statut === p.statut ? { pu: old.pu, pd: old.pd } : { pu: u.id, pd: Date.now() }); return p;
+}
 const STATUTS = ['brouillon', 'envoyee', 'soldee', 'annulee'];
 // Changer l’adresse d’articles qui existent, et rien d’autre : ouvert à tous.
 const queAdresse = (v, old) => objet(old) && Object.keys(v).join() === 'm' && objet(v.m) && Object.entries(v.m).every(([i, a]) => Object.hasOwn(old.m, i) && objet(a) && Object.keys(a).join() === 'lieu' && typeof a.lieu === 'string' && a.lieu.length <= 60);
@@ -136,6 +146,12 @@ function ecris({ op, c, id, v }, u) {
   verif(['set', 'merge'].includes(op) && M[c] && !['connexions', 'adressages'].includes(c) && typeof id === 'string' && ID.test(id) && objet(v), 'Écriture non valable.');
   if (c === 'journal') return ecrisJournal(id, v, u);
   const old = M[c].get(id)?.data; let n = op === 'set' ? v : fusion(old || {}, v);
+  if (c === 'preparations') {
+    n = prepare(op === 'set' && old ? old : n, old, u); // un nouvel envoi de la même préparation ne change rien
+    // Annuler la préparation remet tout le matériel en stock, en une seule fois.
+    if (n.statut === 'annulee' && old?.statut === 'attente') { const tous = [...mouvements()], ann = new Set(tous.filter(([, m]) => m.t === 'X').map(([, m]) => m.a)), L = tous.filter(([k, m]) => m.g === id && !ann.has(k)); for (let k = 0; k < L.length; k += 400) ecrisJournal('annule_' + id + '_' + k, { m: Object.fromEntries(L.slice(k, k + 400).map(([a, m]) => [crypto.randomBytes(8).toString('hex'), { t: 'X', a, i: m.i }])) }, u); }
+    return range(c, id, n);
+  }
   if (c === 'commandes') { peut(u, 'commande'); verif(STATUTS.includes(n.statut) && objet(n.lignes) && Object.entries(n.lignes).every(([i, l]) => ID.test(i) && objet(l) && nombre(l.q) && l.q >= 0), 'Commande non valable.'); n = { ...n, u: old?.u || u.id, d: old?.d || Date.now() }; if (n.statut === 'envoyee' && !old?.envu) Object.assign(n, { envu: u.id, envoi: Date.now() }); }
   else if (c === 'reglages' && id === 'adresses') { const L = Object.keys(objet(n.l) ? n.l : {}); verif(objet(n.l) && L.length <= 20000 && L.every(x => /^[A-Z0-9]{1,6}(-[A-Z0-9]{1,6}){0,3}$/.test(x)), 'Adresse non valable.'); }
   else if (c === 'reglages') verif(u.admin, 'Réservé aux administrateurs.', 'droit', 403); else if (!(c === 'articles' && op === 'merge' && queAdresse(v, old))) peut(u, 'article');
@@ -143,7 +159,7 @@ function ecris({ op, c, id, v }, u) {
 }
 function restaure(s) {
   verif(objet(s) && s.format === 'gestion-stock-1' && objet(s.docs), 'Ce fichier n’est pas une sauvegarde de l’application.'); verif(!M.articles.size && !M.journal.size, 'La base contient déjà des articles : la sauvegarde ne se charge que dans une base vide.', 'refus', 409);
-  const L = []; for (const c of ['articles', 'fournisseurs', 'commandes', 'journal', 'adressages', 'reglages']) for (const [id, d] of Object.entries(s.docs[c] || {})) { verif(ID.test(id) && objet(d) && (!['articles', 'journal', 'adressages'].includes(c) || objet(d.m) && Object.values(d.m).every(m => objet(m) && (c === 'articles' || typeof m.i === 'string' && (c === 'adressages' || nombre(m.q)) && Number.isFinite(m.d)))), 'Sauvegarde abîmée : rien n’a été chargé.'); L.push([c, id, d]); }
+  const L = []; for (const c of ['articles', 'fournisseurs', 'commandes', 'journal', 'adressages', 'preparations', 'reglages']) for (const [id, d] of Object.entries(s.docs[c] || {})) { verif(ID.test(id) && objet(d) && (!['articles', 'journal', 'adressages'].includes(c) || objet(d.m) && Object.values(d.m).every(m => objet(m) && (c === 'articles' || typeof m.i === 'string' && (c === 'adressages' || nombre(m.q)) && Number.isFinite(m.d)))), 'Sauvegarde abîmée : rien n’a été chargé.'); L.push([c, id, d]); }
   ctx.storage.transactionSync(() => { for (const [c, id, d] of L) insDoc.run(c, id, 1, JSON.stringify(d)); });
   for (const [c, id, d] of L) M[c].set(id, { v: 1, data: d }); diffuse({ recharge: true });
 }
