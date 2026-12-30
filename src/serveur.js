@@ -120,7 +120,7 @@ function ecrisJournal(doc, v, u) {
     }
     if (m.c) o.c = String(m.c).slice(0, 200); if ((m.t === 'S' || m.r === 'retour') && m.h) { const h = String(m.h).trim().slice(0, 60); if (h) o.h = h; }
     // Matériel mis de côté pour un chantier : le stock baisse tout de suite, l’ouvrier vient le prendre plus tard.
-    if (m.g !== undefined && m.t === 'S') { const p = typeof m.g === 'string' && M.preparations.get(m.g)?.data; verif(p && m.r === 'conso', 'Préparation introuvable.'); verif(p.statut === 'attente', p.statut === 'pris' ? 'Le matériel de ce chantier a déjà été pris. Faites une nouvelle préparation.' : 'Cette préparation a été annulée.', 'stock', 409); o.g = m.g; o.h = p.h; }
+    if (m.g !== undefined && m.t === 'S') { const p = typeof m.g === 'string' && M.preparations.get(m.g)?.data; verif(p && m.r === 'conso', 'Préparation introuvable.'); verif(p.statut === 'attente', p.statut === 'pris' ? 'Le matériel de ce chantier est déjà parti. Faites une nouvelle préparation.' : 'Cette préparation a été annulée.', 'stock', 409); o.g = m.g; o.h = p.h; }
     neuf[id] = o; if (o.t === 'X') { annules.add(o.a); refait(m.i); } else { vifs.push({ ...o, id }); stock[m.i] = Calc.applique(s, o); }
   }
   const n = { m: { ...(M.journal.get(doc)?.data.m), ...neuf } }; verif(JSON.stringify(n).length < 1e6, 'Document trop volumineux.'); return range('journal', doc, n);
@@ -136,7 +136,7 @@ function noteAdresses(old, n, u) {
 function prepare(n, old, u) {
   const t = x => String(x || '').trim().replace(/\s+/g, ' ').slice(0, 60), h = old?.h || t(n.h), lieu = t(n.lieu);
   verif(h, 'Indiquez le chantier.'); verif(lieu, 'Indiquez où le matériel est rangé.'); verif(['attente', 'pris', 'annulee'].includes(n.statut), 'Écriture non valable.');
-  if (old) { verif(old.statut !== 'annulee' || n.statut === 'annulee', 'Cette préparation a été annulée.', 'refus', 409); verif(!(old.statut === 'pris' && n.statut === 'annulee'), 'Le matériel de ce chantier a déjà été pris.', 'refus', 409); }
+  if (old) { verif(old.statut !== 'annulee' || n.statut === 'annulee', 'Cette préparation a été annulée.', 'refus', 409); verif(!(old.statut === 'pris' && n.statut === 'annulee'), 'Le matériel de ce chantier est déjà parti.', 'refus', 409); }
   const p = { h, lieu, statut: n.statut, u: old?.u || u.id, d: old?.d || Date.now() }; if (p.statut !== 'attente') Object.assign(p, old?.statut === p.statut ? { pu: old.pu, pd: old.pd } : { pu: u.id, pd: Date.now() }); return p;
 }
 const STATUTS = ['brouillon', 'envoyee', 'soldee', 'annulee'];

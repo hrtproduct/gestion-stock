@@ -9,7 +9,7 @@
 - Les personnes sans code doivent en recevoir un de l’administrateur (Équipe, Comptes).
 
 ### Ajouté
-- Chantiers préparés : chantier, endroit où le matériel est rangé, état « en attente chantier », « J’ai pris le matériel », ajout, retrait, annulation.
+- Chantiers préparés : chantier, endroit où le matériel est rangé, état « en attente chantier », bouton et onglet « Départ chantier », ajout, retrait, annulation.
 - Historique dès la première page : type de saisie, date, personne, recherche. L’export suit les filtres.
 - Registre des changements d’adresse : ancienne et nouvelle adresse, personne, heure. Il commence à cette version.
 - Nom ou numéro de chantier sur les sorties : panier, historique, export.
