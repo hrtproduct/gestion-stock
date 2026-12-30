@@ -2,7 +2,7 @@
 {
 const $ = s => document.querySelector(s), esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let moi = null, mode = '';
-const MODES = { simple: ['Utilisateur', 'Sorties, retours de chantier'], admin: ['Administrateur', 'Entrées, sorties, réglages'], inventaire: ['Inventaire', 'Compter, entrées, sorties, adresses'] };
+const { MODES } = Commun;
 // Le choix vaut tant que l’application reste ouverte ; à la prochaine ouverture, la première page revient.
 const choisi = v => { try { if (v === undefined) return MODES[sessionStorage.getItem('stock.mode')] ? sessionStorage.getItem('stock.mode') : ''; v ? sessionStorage.setItem('stock.mode', v) : sessionStorage.removeItem('stock.mode'); } catch {} return v || ''; };
 async function api(url, corps) {
@@ -20,7 +20,7 @@ function formulaire(f, envoi) {
   f.addEventListener('change', e => { if (e.target.id === 'voir') for (const x of f.querySelectorAll('[data-req]')) if (/mdp|ancien/.test(x.id)) x.type = e.target.checked ? 'text' : 'password'; });
   f.addEventListener('submit', async e => {
     e.preventDefault(); e.stopPropagation(); const b = f.querySelector('.p'), er = f.querySelector('.err.g'); er.textContent = '';
-    for (const x of f.querySelectorAll('[data-req]')) { const min = x.getAttribute('minlength'); if (!x.value.trim()) return Commun.marque(x, 'Remplissez ce champ.'); if (min && x.value.length < min) return Commun.marque(x, `Il faut ${min} caractères au moins.`); }
+    for (const x of f.querySelectorAll('[data-req]')) { const min = x.getAttribute('minlength'); if (!x.value.trim()) return Commun.marque(x, 'Remplissez ce champ.'); if (min && x.value.length < min) return Commun.marque(x, x.classList.contains('code') ? 'Il faut 4 chiffres.' : `Il faut ${min} caractères au moins.`); }
     b.disabled = true; b.setAttribute('aria-busy', 'true'); try { await envoi(Object.fromEntries(new FormData(f)), f); } catch (x) { er.textContent = x.message || 'Rien n’est enregistré. Réessayez.'; } b.disabled = false; b.removeAttribute('aria-busy');
   });
 }
@@ -29,37 +29,31 @@ async function depart() {
   let e; try { e = await api('etat'); } catch (x) { $('#vue').innerHTML = `<div class="entree"><h1>Pas de réseau</h1><p>L’application ne peut pas joindre le stock. Si vous aviez un panier en cours, il est gardé sur ce téléphone.</p><div class="act"><button class="p" id="re">Réessayer</button></div></div>`; $('#re').onclick = depart; return; }
   const cle = /^#equipe=([\w-]+)/.exec(location.hash)?.[1]; if (cle) history.replaceState(null, '', location.pathname);
   if (!e.installe) return ecran('Première installation', 'Créez le compte administrateur. C’est lui qui ajoutera ensuite les personnes de l’équipe.', champ('code', 'Code d’installation', 'autocomplete="off"', 'Celui que vous avez choisi à la mise en ligne.') + champ('nom', 'Votre nom', 'maxlength="60" autocomplete="name"') + champ('mdp', 'Mot de passe', NEUF, '8 caractères au moins.') + VOIR, 'Créer le compte', async v => { mode = choisi('admin'); entre((await api('installer', v)).moi); });
-  // Le lien de l’équipe ouvre le téléphone une fois pour toutes : ensuite, il suffit de toucher son nom.
+  // Le lien de l’équipe ouvre le téléphone une fois pour toutes : ensuite, chacun touche son nom et tape son code, une seule fois aussi.
   if (cle && !e.poste) try { await api('poste', { cle }); return depart(); } catch (x) { return codeEquipe(x.message); }
   let fini; try { fini = sessionStorage.getItem('stock.fin'); sessionStorage.removeItem('stock.fin'); } catch {}
   if (!e.poste && !e.moi) return codeEquipe(); mode = mode || choisi();
   const bonjour = fini ? '<strong>Vous avez été déconnecté. Votre panier est gardé.</strong><br>' : '';
-  if (!mode) {
-document.title = 'Gestion de stock'; $('#vue').innerHTML = Commun.porte(MODES); if (bonjour) $('#vue ul').insertAdjacentHTML('beforebegin', `<p>${bonjour}</p>`);
-    for (const b of document.querySelectorAll('.porte button')) b.onclick = () => { mode = choisi(b.dataset.m); depart(); }; $('#vue h1').focus();
-    if (e.moi) { const p = document.createElement('p'); p.className = 'qui'; p.innerHTML = `<strong>${esc(e.moi.nom)}</strong> <button type="button" class="l">Ce n’est pas moi</button>`; p.querySelector('button').onclick = sortir; $('.entree').append(p); } return;
-  }
-  if (e.moi && (mode !== 'admin' || e.moi.admin)) return entre(e.moi);
-  const L = e.noms.filter(x => mode !== 'admin' || x.mdp).sort((a, b) => a.mdp - b.mdp || a.nom.localeCompare(b.nom, 'fr'));
-  if (mode === 'admin' && L.length === 1) return avecMdp(L[0]);
-  page('Qui êtes-vous ?', `${bonjour}Touchez votre nom.`, L.map(x => [x.id, x.nom, x.mdp ? 'Mot de passe demandé' : '']), async (id, b) => { const x = L.find(y => y.id === id); if (x.mdp) return avecMdp(x); b.disabled = true; try { entre((await api('entrer', { id })).moi); } catch (y) { b.disabled = false; $('#vue .err.g').textContent = y.message; } });
-  $('.entree').append(retour1());
+  if (e.moi) return entre(e.moi);
+  const L = e.noms.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')); document.title = 'Qui êtes-vous ? · Gestion de stock';
+  $('#vue').innerHTML = Commun.noms(L.map(x => [esc(x.id), esc(x.nom), x.mdp ? 'Administrateur' : '']), bonjour); $('#vue h1').focus();
+  for (const b of document.querySelectorAll('.noms button')) b.onclick = () => secret(L.find(x => x.id === b.dataset.m));
 }
-const retour1 = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'l'; b.textContent = 'Retour'; b.onclick = () => { mode = choisi(''); depart(); }; return b; };
-function page(titre, texte, L, choix) {
-  document.title = titre + ' · Gestion de stock';
-  $('#vue').innerHTML = `<div class="entree"><h1 tabindex="-1">${titre}</h1><p>${texte}</p><ul class="noms">${L.map(([k, t, p]) => `<li><button type="button" data-m="${esc(k)}">${esc(t)}${p ? `<small>${esc(p)}</small>` : ''}</button></li>`).join('')}</ul><p class="err g" role="alert"></p></div>`;
-  for (const b of document.querySelectorAll('.noms button')) b.onclick = () => choix(b.dataset.m, b); $('#vue h1').focus();
+function choixTache(m) {
+  document.title = 'Gestion de stock'; $('#vue').innerHTML = Commun.porte(esc(m.nom), m.admin); $('#vue h1').focus();
+  for (const b of document.querySelectorAll('.porte button')) b.onclick = () => { mode = choisi(b.dataset.m); entre(m); }; $('.qui button').onclick = sortir;
 }
+const retour1 = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'l'; b.textContent = 'Retour'; b.onclick = depart; return b; };
 async function sortir() { try { await api('sortir', {}); } catch {} try { sessionStorage.clear(); } catch {} location.hash = ''; location.reload(); }
-function avecMdp(x) {
-  ecran(esc(x.nom), 'Ce compte peut tout modifier : il demande un mot de passe.', champ('mdp', 'Mot de passe', 'type="password" autocomplete="current-password"') + VOIR, 'Entrer', async v => entre((await api('entrer', { id: x.id, mdp: v.mdp })).moi, v.mdp));
+function secret(x) {
+  if (x.mdp) ecran(esc(x.nom), 'Ce compte peut tout modifier : il demande un mot de passe.', champ('mdp', 'Mot de passe', 'type="password" autocomplete="current-password"') + VOIR, 'Entrer', async v => entre((await api('entrer', { id: x.id, mdp: v.mdp })).moi, v.mdp));
+  else ecran(esc(x.nom), 'Demandé une seule fois sur ce téléphone.', champ('code', 'Votre code', Commun.CODE, '4 chiffres, donnés par l’administrateur.'), 'Entrer', async v => entre((await api('entrer', { id: x.id, code: v.code })).moi));
   $('#vue form').append(retour1());
 }
 function codeEquipe(m = '') { ecran('Ouvrir l’application', 'Touchez le lien que l’administrateur vous a envoyé, ou écrivez ici le code de l’équipe. C’est demandé une seule fois sur ce téléphone.', champ('cle', 'Code de l’équipe', 'autocapitalize="none" autocomplete="off" spellcheck="false"'), 'Continuer', async v => { await api('poste', v); await depart(); }); $('#vue .err.g').textContent = m; }
 function entre(m, ancien) {
   if (m.provisoire) return ecran('Choisissez votre mot de passe', `Bonjour ${esc(m.nom)}. Celui que vous avez reçu est provisoire.`, (ancien ? '' : champ('ancien', 'Mot de passe provisoire', 'type="password" autocomplete="current-password"')) + champ('mdp', 'Nouveau mot de passe', NEUF, '8 caractères au moins.') + VOIR, 'Enregistrer et entrer', async v => { await api('motdepasse', { ancien: ancien || v.ancien, mdp: v.mdp }); entre({ ...m, provisoire: false }); });
-  moi = m; lance();
+  if (!mode || (mode === 'admin' && !m.admin)) return choixTache(m); moi = m; lance();
 }
 
 /* ---------- Fenêtres : comptes, mot de passe ---------- */
@@ -67,16 +61,18 @@ const F = document.createElement('dialog'); F.setAttribute('aria-labelledby', 'c
 const tete = t => `<div class="dh"><h2 id="cpt-t">${t}</h2><button type="button" class="l" data-x="fermer">Fermer</button></div>`;
 const montre = h => { F.innerHTML = h; if (!F.open) F.showModal(); F.scrollTop = 0; };
 const auHasard = () => { const s = 'abcdefghjkmnpqrstuvwxyz23456789'; let r = ''; while (r.length < 10) { const b = crypto.getRandomValues(new Uint8Array(1))[0]; if (b < 248) r += s[b % 31]; } return r; };
+const auCode = () => String(crypto.getRandomValues(new Uint16Array(1))[0] % 10000).padStart(4, '0');
+const donne = (nom, code) => montre(`<div>${tete('Code pour ' + esc(nom))}<p class="note code"><strong>${code}</strong></p><p>Donnez ce code à la personne. Notez-le maintenant : il ne sera plus affiché.</p><p class="s">Code oublié ? Touchez « Nouveau code » dans Comptes.</p><div class="pied"><button class="p" data-x="liste">Revenir aux comptes</button></div></div>`);
 const remis = (nom, mdp) => { montre(`<div>${tete('Mot de passe pour ' + esc(nom))}<p class="note">Mot de passe provisoire : <strong>${esc(mdp)}</strong></p><div class="act"><button type="button" data-x="copie" data-t="${esc(mdp)}">Copier</button></div><p>Notez-le maintenant, il ne sera plus affiché. La personne choisira le sien à la première connexion.</p><div class="pied"><button class="p" data-x="liste">Revenir aux comptes</button></div></div>`); };
 async function comptes() {
   let L; try { L = await api('comptes'); } catch (e) { return montre(`<div>${tete('Comptes')}<p class="err g">${esc(e.message)}</p></div>`); }
-  montre(`<div>${tete('Comptes')}<ul>${L.map(c => `<li class="li" style="grid-template-columns:minmax(0,1fr);gap:12px"><span class="n">${esc(c.nom)}<small>${c.admin ? 'Administrateur : fait tout' : 'Sorties et inventaire'}${c.actif ? '' : ' · accès coupé'}${c.provisoire ? ' · mot de passe provisoire' : ''}</small></span>${c.id === moi.id ? '' : `<span class="act">${c.admin ? `<button data-x="mdp" data-id="${esc(c.id)}">Nouveau mot de passe</button>` : ''}<button data-x="actif" data-id="${esc(c.id)}">${c.actif ? 'Couper l’accès' : 'Rendre l’accès'}</button><button data-x="admin" data-id="${esc(c.id)}">${c.admin ? 'Repasser utilisateur' : 'Nommer administrateur'}</button></span>`}</li>`).join('')}</ul><p class="err g" role="alert"></p>
-<form id="n-cpt" novalidate style="display:grid;gap:16px"><h3>Ajouter une personne</h3><p class="s">Elle pourra entrer comme utilisateur ou pour l’inventaire. Un administrateur règle aussi les articles, les commandes et les comptes.</p>${champ('nom', 'Nom', 'maxlength="60" autocomplete="off"', 'Tel qu’il s’affichera sur la première page.')}<p class="err g" role="alert"></p><div><button class="p">Ajouter</button></div></form></div>`);
-  F.L = L; formulaire($('#n-cpt'), async v => { await api('comptes', v); await comptes(); });
+  montre(`<div>${tete('Comptes')}<ul>${L.map(c => `<li class="li" style="grid-template-columns:minmax(0,1fr);gap:12px"><span class="n">${esc(c.nom)}<small>${c.admin ? 'Administrateur : fait tout' : c.code ? 'Sorties, entrées, inventaire' : '<strong>Pas encore de code</strong>'}${c.actif ? '' : ' · accès coupé'}${c.provisoire ? ' · mot de passe provisoire' : ''}</small></span>${c.id === moi.id ? '' : `<span class="act">${c.admin ? `<button data-x="mdp" data-id="${esc(c.id)}">Nouveau mot de passe</button>` : `<button data-x="code" data-id="${esc(c.id)}">${c.code ? 'Nouveau code' : 'Donner un code'}</button>`}<button data-x="actif" data-id="${esc(c.id)}">${c.actif ? 'Couper l’accès' : 'Rendre l’accès'}</button><button data-x="admin" data-id="${esc(c.id)}">${c.admin ? 'Repasser utilisateur' : 'Nommer administrateur'}</button></span>`}</li>`).join('')}</ul><p class="err g" role="alert"></p>
+<form id="n-cpt" novalidate style="display:grid;gap:16px"><h3>Ajouter une personne</h3><p class="s">Elle pourra faire les sorties, les entrées et l’inventaire. Un administrateur règle aussi les articles, les commandes et les comptes.</p>${champ('nom', 'Nom', 'maxlength="60" autocomplete="off"', 'Tel qu’il s’affichera sur la première page.')}${champ('code', 'Code', Commun.CODE + ` value="${auCode()}"`, '4 chiffres. Vous pouvez le changer.')}<p class="err g" role="alert"></p><div><button class="p">Ajouter</button></div></form></div>`);
+  F.L = L; formulaire($('#n-cpt'), async v => { await api('comptes', v); donne(v.nom, v.code); });
 }
 async function equipe(neuf) {
   let o; try { o = await api('equipe', neuf ? {} : undefined); } catch (e) { return montre(`<div>${tete('Lien pour l’équipe')}<p class="err g">${esc(e.message)}</p></div>`); } const u = location.origin + '/#equipe=' + o.cle;
-  montre(`<div>${tete('Lien pour l’équipe')}<p>Envoyez ce lien à vos collègues. Ils l’ouvrent une fois, puis choisissent Utilisateur ou Inventaire et touchent leur nom, une seule fois.</p><p class="note"><strong>${esc(u)}</strong></p><div class="act"><button type="button" class="p" data-x="copie" data-t="${esc(u)}">Copier le lien</button></div><p>Si l’application demande un code : <strong>${esc(o.cle)}</strong></p><p class="s">Ce lien ouvre votre stock : ne le donnez qu’à l’équipe.</p><details><summary>Téléphone perdu ou départ d’une personne</summary><p>Un nouveau lien ferme l’application sur tous les autres téléphones. Chacun devra l’ouvrir de nouveau.</p><button type="button" class="d" data-x="neuflien">Changer le lien</button></details></div>`);
+  montre(`<div>${tete('Lien pour l’équipe')}<p>Envoyez ce lien à vos collègues. Ils l’ouvrent, touchent leur nom et tapent leur code. C’est demandé une seule fois par téléphone.</p><p class="note"><strong>${esc(u)}</strong></p><div class="act"><button type="button" class="p" data-x="copie" data-t="${esc(u)}">Copier le lien</button></div><p>Si l’application demande le code de l’équipe : <strong>${esc(o.cle)}</strong></p><p class="s">Ce lien ouvre votre stock : ne le donnez qu’à l’équipe.</p><details><summary>Téléphone perdu ou départ d’une personne</summary><p>Un nouveau lien ferme l’application sur tous les autres téléphones. Chacun devra l’ouvrir de nouveau.</p><button type="button" class="d" data-x="neuflien">Changer le lien</button></details></div>`);
 }
 function sauvegarde() {
   montre(`<div>${tete('Sauvegarde')}<p>Elle contient les articles et les mouvements, pas les mots de passe. Gardez-la en lieu sûr.</p><p class="err g" role="alert"></p><div class="act"><a class="btn p" href="/api/sauvegarde" download>Télécharger une sauvegarde</a><label class="btn" for="sv">Charger une sauvegarde<input type="file" id="sv" accept=".json"></label></div><p class="s">Charger une sauvegarde remplace tous les articles et tous les mouvements par ceux du fichier.</p><div id="sv-ok" class="partir" hidden></div></div>`);
@@ -90,7 +86,7 @@ F.addEventListener('click', async e => {
   const b = e.target.closest('[data-x]'); if (!b) return; const x = b.dataset.x, c = F.L?.find(y => y.id === b.dataset.id); if (x === 'fermer') return F.close(); if (x === 'liste') return comptes();
   if (x === 'neuflien') return equipe(true);
   if (x === 'copie') { try { await navigator.clipboard.writeText(b.dataset.t); b.textContent = 'Copié'; } catch { b.textContent = 'Copie impossible, notez-le'; } return; }
-  b.disabled = true; try { if (x === 'mdp') { const mdp = auHasard(); await api('compte', { id: c.id, mdp }); return remis(c.nom, mdp); } if (x === 'admin' && !c.admin) { const mdp = auHasard(); await api('compte', { id: c.id, mdp, admin: true }); return remis(c.nom, mdp); } await api('compte', { id: c.id, [x]: !c[x] }); await comptes(); } catch (y) { F.querySelector('.err.g').textContent = y.message; b.disabled = false; }
+  b.disabled = true; try { if (x === 'code' || (x === 'admin' && c.admin)) { const code = auCode(); await api('compte', { id: c.id, code, ...(x === 'admin' ? { admin: false } : {}) }); return donne(c.nom, code); } if (x === 'mdp') { const mdp = auHasard(); await api('compte', { id: c.id, mdp }); return remis(c.nom, mdp); } if (x === 'admin' && !c.admin) { const mdp = auHasard(); await api('compte', { id: c.id, mdp, admin: true }); return remis(c.nom, mdp); } await api('compte', { id: c.id, [x]: !c[x] }); await comptes(); } catch (y) { F.querySelector('.err.g').textContent = y.message; b.disabled = false; }
 });
 
 /* ---------- Données partagées en temps réel ---------- */
@@ -108,7 +104,7 @@ async function lance() {
   const annonce = () => surPairs.forEach(f => f({ peers: [...pairs].map(by => ({ kind: 'viewer', by, presence: {} })) }));
   const room = { presence: async () => {}, onPeers: f => { surPairs.push(f); annonce(); } };
   const downloads = { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/csv' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); } };
-  self.SOCLE = { mode, admin: mode === 'admin', droits: mode === 'inventaire' ? ['entree', 'inventaire', 'adresse'] : [], api, mdp: moi.mdp, fen: { accueil: () => { choisi(''); location.hash = ''; location.reload(); }, equipe: () => equipe(), comptes, motDePasse, sauvegarde, sortir }, use: async n => ({ db, user, room, downloads })[n] || null };
+  self.SOCLE = { mode, admin: mode === 'admin', droits: Commun.DROITS[mode], api, mdp: moi.mdp, fen: { accueil: () => { choisi(''); location.hash = ''; location.reload(); }, equipe: () => equipe(), comptes, motDePasse, sauvegarde, sortir }, use: async n => ({ db, user, room, downloads })[n] || null };
   const coupe = document.createElement('div'); coupe.className = 'coupe'; coupe.setAttribute('role', 'status'); coupe.hidden = true; coupe.textContent = 'Pas de réseau. Votre panier est gardé. Vous pourrez valider quand il reviendra.'; $('#tete').after(coupe);
   let premier = true, minuteur, reprise, lien;
   function ecoute() {

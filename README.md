@@ -1,6 +1,6 @@
 # Gestion de stock
 
-Application web partagée, en français. Chacun l’ouvre depuis son téléphone, choisit Utilisateur, Administrateur ou Inventaire, cherche un article par sa désignation, voit son adresse et enregistre une sortie ou une entrée. L’historique garde la personne, la date et la quantité.
+Application web partagée, en français. Chacun l’ouvre depuis son téléphone, entre avec son nom et son code, choisit Sortie, Entrée ou Inventaire, cherche un article par sa désignation, voit son adresse et enregistre une sortie ou une entrée. L’historique garde la personne, la date et la quantité.
 
 Elle tourne sur l’offre gratuite de Cloudflare : aucun ordinateur à laisser allumé.
 
@@ -22,11 +22,17 @@ Si une limite quotidienne de l’offre gratuite est dépassée, l’application 
 
 Une équipe dont beaucoup ont plus de 50 ans et ne sont pas de langue maternelle française. Le but est le suivi du stock : entrées, sorties, adresses. Chaque écran de l’équipe garde donc une seule tâche, des mots courts et un dessin à côté du mot. Tout ce qui est gestion (commandes, alertes, calculs) reste chez l’administrateur.
 
-## Entrer sans mot de passe
+## Entrer
 
-Le lien de l’équipe contient une clé secrète. Un téléphone qui l’a ouvert une fois affiche ensuite la première page. La première fois, on touche aussi son nom, et l’appareil s’en souvient : l’historique sait ainsi qui a fait quoi. Sans ce lien, l’adresse seule ne montre rien, ni noms ni stock. Un administrateur a en plus un mot de passe, car il peut tout modifier.
+Trois choses, demandées une seule fois par téléphone :
 
-Chacun peut toucher le nom d’un collègue : l’historique repose sur la confiance dans l’équipe. En cas de téléphone perdu, « Changer le lien » ferme l’application sur tous les autres appareils. Le code d’installation permet aussi d’ouvrir un nouvel appareil.
+1. ouvrir le lien de l’équipe, qui contient une clé secrète ;
+2. toucher son nom ;
+3. taper son code personnel de 4 chiffres, donné par l’administrateur dans **Équipe**, **Comptes**.
+
+L’historique sait ainsi qui a fait quoi. Sans le lien, l’adresse seule ne montre rien, ni noms ni stock : un code de 4 chiffres se devinerait. Après plusieurs erreurs, il faut attendre 5 minutes. « Nouveau code » remplace un code oublié et déconnecte la personne de ses téléphones. Un administrateur a un mot de passe à la place du code, redemandé tous les 30 jours, car il peut tout modifier.
+
+En cas de téléphone perdu, donner un nouveau code à la personne, puis « Changer le lien », qui ferme l’application sur tous les autres appareils. Le code d’installation permet aussi d’ouvrir un nouvel appareil.
 
 ## Ranger et imprimer
 
@@ -38,17 +44,18 @@ Les adresses actuelles, comme `TR2-D6`, restent valables. L’écran **Adresses*
 
 ## Droits
 
-La première page propose trois entrées :
+À chaque ouverture, la première page demande quoi faire :
 
-- **Utilisateur** : chercher un article et faire des sorties et des retours de chantier, avec un panier et le chantier, nom ou numéro (facultatif) ;
-- **Administrateur**, avec mot de passe : tout, dont les commandes, les articles, les comptes et les réglages ;
-- **Inventaire**, ouvert à tous : entrées, sorties, retours de chantier, comptage, et changement d’adresse.
+- **Sortie** : sorties et retours de chantier, avec un panier et le chantier, nom ou numéro (facultatif) ;
+- **Entrée** : livraisons, avec un panier séparé ;
+- **Inventaire** : comptage et changement d’adresse ;
+- **Réglages**, pour l’administrateur seulement : tout, dont les commandes, les articles, les comptes et les réglages.
 
 Dans **Inventaire**, on cherche une adresse et on écrit la quantité vue au rayon : l’application calcule l’écart. On peut aussi y changer l’adresse d’un article.
 
 Un administrateur a tous les droits, plus les comptes, les réglages et les sauvegardes. Le serveur vérifie chaque droit, fixe lui-même l’auteur et l’heure, et refuse une sortie supérieure au stock, sauf si la personne confirme qu’il en restait au rayon.
 
-Dans ce cas le stock s’arrête à 0, l’article passe « À recompter », et une fenêtre prévient à l’ouverture d’Administrateur ou d’Inventaire. Un comptage efface le signal.
+Dans ce cas le stock s’arrête à 0, l’article passe « À recompter », et une fenêtre prévient à l’ouverture de Réglages ou d’Inventaire. Un comptage efface le signal.
 
 ## Alertes
 

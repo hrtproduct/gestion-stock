@@ -75,6 +75,9 @@ const tri = (a, b) => (art(a).nom || '').localeCompare(art(b).nom || '', 'fr');
 const peut = d => demo || !!(d === 'admin' ? self.SOCLE?.admin : self.SOCLE?.admin || self.SOCLE?.droits?.includes(d));
 // L’équipe voit le strict nécessaire ; les outils de gestion restent à l’administrateur.
 const simple = () => !peut('admin');
+// Un écran, une tâche : Sortie montre Sortie et Retour, Entrée montre Entrée, Inventaire compte. L’administrateur a tout.
+const geste = t => demo || (self.SOCLE?.admin ? true : { simple: 'SR', entree: 'E' }[self.SOCLE?.mode]?.includes(t)) || false, panierOuvert = () => geste('S') || geste('E');
+const nomStock = () => simple() && geste('S') ? 'Sortie' : simple() && geste('E') ? 'Entrée' : 'Stock';
 const wr = () => lecture ? ' disabled title="Votre accès est en lecture seule"' : '';
 
 function jauge(r, id) {
@@ -105,9 +108,11 @@ function proches(l, q, par) {
 /* ---------- Panier : gardé sur l’appareil jusqu’à validation ---------- */
 let panier = {}, clePanier = '', errP = {}, fin = null, aConf = '';
 const nP = () => Object.keys(panier).length;
-const litPanier = () => { clePanier = 'stock.panier.' + moi.id; try { panier = demo ? {} : JSON.parse(mem.get('localStorage', clePanier)) || {}; } catch { panier = {}; } chantier = demo ? '' : mem.get('localStorage', cleCh()) || ''; };
+// L’écran Entrée a son panier : une sortie en attente n’y apparaît pas.
+const ecranP = () => self.SOCLE?.mode === 'entree' ? '.entree' : '';
+const litPanier = () => { clePanier = 'stock.panier.' + moi.id + ecranP(); try { panier = demo ? {} : JSON.parse(mem.get('localStorage', clePanier)) || {}; } catch { panier = {}; } chantier = demo ? '' : mem.get('localStorage', cleCh()) || ''; };
 // Chantier des sorties du panier : facultatif, écrit une fois pour tout le panier.
-let chantier = ''; const cleCh = () => 'stock.chantier.' + moi.id;
+let chantier = ''; const cleCh = () => 'stock.chantier.' + moi.id + ecranP();
 const gardeCh = v => { chantier = v; if (!demo) mem.set('localStorage', cleCh(), v || null); };
 // Même chantier malgré les majuscules et les accents ; mais « 12-3 » et « 123 » restent différents.
 const nomCh = x => plat(x).trim().replace(/\s+/g, ' ');
@@ -133,7 +138,7 @@ const numero = a => a.ref && a.ref !== a.nom ? `<span class="num">N° ${esc(a.re
 // Types du panier : S sortie, E entrée, R retour de chantier (enregistré comme une entrée, motif « retour »).
 const NOMT = { S: 'Sortie', E: 'Entrée', R: 'Retour de chantier' };
 const compteur = (i, x) => { const e = esc(i); return `<span class="cpt" role="group" aria-label="${NOMT[x.t]}, ${esc(art(i).nom)}"><b>${svg(x.t)}${NOMT[x.t]}</b><button type="button" id="m-${e}" data-a="moins" data-i="${e}" aria-label="Un de moins">−</button><input id="q-${e}" data-pq="${e}" inputmode="decimal" autocomplete="off" aria-label="Quantité" value="${nv(x.q)}"${errP[i] ? ` aria-invalid="true" aria-describedby="ep-${e}"` : ''}><button type="button" id="k-${e}" data-a="encore" data-i="${e}" aria-label="Un de plus">+</button></span>`; };
-const gestes = i => { const r = K.R[i], a = art(i), e = esc(i), x = panier[i]; return `<div class="es${!x && peut('entree') ? ' trois' : ''}">${x ? compteur(i, x) : `<button id="s-${e}" class="so p" data-a="prendre" data-t="S" data-i="${e}" aria-label="Sortie de ${esc(a.nom)}"${wr()}>${svg('S')}Sortie</button>${peut('entree') ? `<button id="e-${e}" class="ent" data-a="prendre" data-t="E" data-i="${e}" aria-label="Entrée de ${esc(a.nom)}"${wr()}>${svg('E')}Entrée</button>` : ''}<button id="r-${e}" class="rch" data-a="prendre" data-t="R" data-i="${e}" aria-label="Retour de chantier de ${esc(a.nom)}"${wr()}>${svg('R')}<span>Retour chantier</span></button>`}</div>`; };
+const gestes = i => { const r = K.R[i], a = art(i), e = esc(i), x = panier[i]; if (!panierOuvert()) return ''; const bt = (t, id, c, mot, dit) => geste(t) ? `<button id="${id}-${e}" class="${c}" data-a="prendre" data-t="${t}" data-i="${e}" aria-label="${dit} de ${esc(a.nom)}"${wr()}>${svg(t)}${mot}</button>` : ''; return `<div class="es${!x && geste('S') && geste('E') ? ' trois' : ''}">${x ? compteur(i, x) : bt('S', 's', 'so p', 'Sortie', 'Sortie') + bt('E', 'e', 'ent', 'Entrée', 'Entrée') + bt('R', 'r', 'rch', '<span>Retour chantier</span>', 'Retour de chantier')}</div>`; };
 const ligneArt = (id, fin) => { const r = K.R[id], a = art(id); return `<li><a class="li" id="a-${esc(id)}" href="${lien(id)}"><span class="n">${esc(a.nom)}<small>${esc([a.lieu && 'Adresse ' + a.lieu, a.ref && 'N° ' + a.ref].filter(Boolean).join(' · '))}</small></span><span class="d"><span class="q">${qu(r.stock, id)}</span>${r.couv !== null && r.couv < 999 ? `<br><small>pour ${plur(Math.floor(r.couv), 'jour')}</small>` : ''}</span>${jauge(r, id)}${fin || `<span class="et ${r.etat}">${ETAT[r.etat]}</span>`}</a></li>`; };
 // Écran principal : désignation, adresse, stock, puis Sortie ou Entrée en un geste.
 const lignePrise = i => `<li class="pr${panier[i] ? ' pris' : ''}"><a class="ouvre" id="a-${esc(i)}" href="${lien(i)}"><span class="n">${esc(art(i).nom)}</span>${numero(art(i))}</a><div class="info">${plaque(i)}<span><small>Stock :</small> <span class="q${K.R[i].stock > 0 ? '' : ' zero'}">${qu(K.R[i].stock, i)}</span></span>${etAl(i)}</div>${gestes(i)}</li>`;
@@ -183,7 +188,7 @@ const VUES = {
       let h = '', d = null; for (const i of l.slice(0, filtre.n)) { const c = art(i).lieu || ''; if (c !== d) { h += `${d === null ? '' : '</ul></section>'}<section class="pan rayon"><h2>${plaque(i)}</h2>${detailAdr(c) ? `<p class="s">${esc(detailAdr(c))}</p>` : ''}<ul>`; d = c; } h += ligneInv(i); }
       return `${p}<p class="s" role="status">${plur(l.length, 'article')}</p>${h}</ul></section>${l.length > filtre.n ? `<button data-a="suite">Afficher ${nb(Math.min(LOT, l.length - filtre.n))} articles de plus</button>` : ''}`; } },
 
-  articles: { nom: 'Stock', o: 1, coque: () => `${titre('Stock', peut('article') ? `<div class="act adm"><button data-a="importer"${wr()}>Importer un fichier</button><button data-a="exporter">Exporter</button><button data-a="article"${wr()}>Ajouter un article</button></div>` : '')}
+  articles: { nom: 'Stock', o: 1, coque: () => `${titre(nomStock(), peut('article') ? `<div class="act adm"><button data-a="importer"${wr()}>Importer un fichier</button><button data-a="exporter">Exporter</button><button data-a="article"${wr()}>Ajouter un article</button></div>` : '')}
 <div class="par" role="group" aria-label="Chercher par">${[['nom', 'Nom'], ['ref', 'Numéro'], ['lieu', 'Adresse']].map(([k, t]) => `<button type="button" data-a="par" data-k="${k}" aria-pressed="${filtre.par === k}">${k === 'lieu' ? svg('adresses') : ''}${t}</button>`).join('')}</div>
 <div class="cherche"><label for="fq"><span id="lfq">${etiq()}</span><input id="fq" type="search" data-f="q" autocomplete="off" enterkeyhint="search" value="${esc(filtre.q)}"></label></div>
 <div id="puces" class="puces"${simple() ? ' hidden' : ''} role="group" aria-label="Filtrer par alerte"></div>${peut('commande') || peut('article') ? `<div class="outils adm"><label for="fe">État<select id="fe" data-f="etat"><option value="">Tous</option>${GRAV.map(e => `<option value="${e}"${filtre.etat === e ? ' selected' : ''}>${ETAT[e]}</option>`).join('')}<option value="archive"${filtre.etat === 'archive' ? ' selected' : ''}>Archivés</option></select></label></div>` : ''}<div class="rang"><label for="fo">Ranger par<select id="fo" data-f="tri">${optTri()}</select></label><button type="button" data-a="imprimer">${svg('papier')}Imprimer</button></div><p id="compte" class="s" role="status"></p><div id="corps"></div>`,
@@ -203,7 +208,7 @@ const VUES = {
         return p.length ? liste(p) : filtre.al === 'recompter' && !q ? vide('Rien à recompter', 'Un article arrive ici quand quelqu’un en sort plus que le stock n’en affiche.', efface) : filtre.al && !q ? vide(filtre.al === 'rupture' ? 'Aucune rupture' : 'Rien à signaler', 'L’alerte se calcule toute seule d’après les sorties. Il faut au moins 7 jours de suivi.', efface) : vide(q ? `Aucun article pour « ${esc(filtre.q.trim())} »` : 'Aucun article avec ces filtres', q ? filtre.par ? 'Cherchez partout, ou essayez un autre mot.' : 'Essayez un seul mot, ou le numéro écrit sur la boîte.' : 'Enlevez un filtre pour voir les autres.', efface);
       }
       dis(plur(l.length, 'article') + (filtres ? ' avec les filtres choisis' : ''));
-      const h = q || filtres || filtre.par || filtre.tri !== 'nom' ? [] : habituels(), reste = h.length ? l.filter(i => !h.includes(i)) : l;
+      const h = q || filtres || filtre.par || filtre.tri !== 'nom' || !geste('S') ? [] : habituels(), reste = h.length ? l.filter(i => !h.includes(i)) : l;
       return `${h.length ? `<h2 class="jour">Vos articles</h2>${liste(h)}<h2 class="jour">Tous les autres</h2>` : ''}${liste(reste.slice(0, filtre.n))}${reste.length > filtre.n ? `<button data-a="suite">Afficher ${nb(Math.min(LOT, reste.length - filtre.n))} articles de plus</button>` : ''}`; } },
 
   article: { nom: 'Article', de: 'articles', corps(i) {
@@ -221,7 +226,7 @@ ${simple() ? '' : `<div class="pan"><h2>Derniers mouvements</h2><ul>${l.slice(0,
   panier: { nom: 'Panier', o: 2, corps() {
     if (fin) return `<div class="fait">${svg('oui')}<h1 tabindex="-1">${fin.annule ? 'Tout est annulé' : 'C’est enregistré'}</h1></div>${fin.annule ? '' : `<div class="pan">${fin.h ? `<p class="chant"><span>${svg('chantier')}Chantier : <strong>${esc(fin.h)}</strong></span></p>` : ''}<ul>${fin.l.map(x => `<li><div class="li"><span class="n">${esc(art(x.i).nom)}<small>${NOMT[x.t]} : ${qu(x.q, x.i)}${x.k ? '. Le responsable est prévenu' : ''}</small></span><span class="d"><small>Stock</small><br><span class="q">${qu(K.R[x.i].stock, x.i)}</span></span></div></li>`).join('')}</ul></div>`}<div class="act"><a class="btn p" href="#articles">Continuer</a>${fin.annule ? '' : '<button data-a="annulefin">Annuler</button>'}</div>`;
     const L = Object.keys(panier).filter(i => K.R[i]).sort((a, b) => (art(a).lieu || '~').localeCompare(art(b).lieu || '~', 'fr', { numeric: true })), S = L.filter(i => panier[i].t === 'S'), E = L.filter(i => panier[i].t === 'E'), T = L.filter(i => panier[i].t === 'R');
-    if (!L.length) return titre('Panier') + vide('Le panier est vide', 'Cherchez un article, puis touchez « Sortie ».', '<a class="btn p" href="#articles">Chercher un article</a>');
+    if (!L.length) return titre('Panier') + vide('Le panier est vide', 'Cherchez un article, puis touchez « ' + (geste('S') ? 'Sortie' : 'Entrée') + ' ».', '<a class="btn p" href="#articles">Chercher un article</a>');
     const bloc = (t, l) => l.length ? `<div class="pan">${[S, E, T].filter(x => x.length).length > 1 ? `<h2>${t}</h2>` : ''}<ul>${l.map(i => `<li class="lp"><div><span class="n">${esc(art(i).nom)}</span>${plaque(i)}<small>Stock : ${qu(K.R[i].stock, i)}</small></div>${compteur(i, panier[i])}<button type="button" class="l" data-a="oter" data-i="${esc(i)}" aria-label="Retirer ${esc(art(i).nom)}">Retirer</button>${errP[i] ? `<p class="err" id="ep-${esc(i)}">${esc(errP[i])}</p>${panier[i].q > 0 ? `<button type="button" data-a="confirme" data-i="${esc(i)}">Oui, ${nb(panier[i].q)}</button>` : ''}` : panier[i].t === 'S' && surplus(i, panier[i].q || 0) ? `<p class="avis">Stock : ${nb(K.R[i].stock)}. Vous pouvez valider. Le responsable sera prévenu.</p>` : ''}</li>`).join('')}</ul></div>` : '';
     return `<form data-s="panier" novalidate>${titre('Panier')}${bloc('Sorties', S)}${bloc('Retours de chantier', T)}${bloc('Entrées', E)}${S.length || T.length ? `<div class="pan chant"><label for="ch"><span>${svg('chantier')}Chantier</span><small>Nom ou numéro</small><input id="ch" list="l-ch" maxlength="60" autocomplete="off" enterkeyhint="done" value="${esc(chantier)}"></label>${listeCh()}${chantiers(moi.id).length ? `<div class="puces" role="group" aria-label="Mes derniers chantiers">${chantiers(moi.id).slice(0, 4).map(c => `<button type="button" data-a="chantier" data-k="${esc(c)}" aria-pressed="${nomCh(c) === nomCh(chantier)}">${esc(c)}</button>`).join('')}</div>` : ''}</div>` : ''}<div class="valide"><p class="err g" role="alert"></p><button class="p"${wr()}>${svg('oui')}Valider</button></div></form>`; } },
 
@@ -328,11 +333,11 @@ function previens(v) {
 }
 const court = k => ['inventaire', 'articles', 'panier'].includes(k), MAISON = () => `<a href="#" data-a="socle" data-k="accueil">${svg('maison')}<span>Accueil</span></a>`;
 function dessineNav(v) {
-  const n = { accueil: actifs().filter(i => K.R[i].acmd > 0).length, panier: nP(), inventaire: aVerifier().length }, L = LISTE().filter(([k]) => !simple() || court(k)), long = !simple(), ici = VUES[v].de || v;
-  const h = L.map(([k, x]) => `<a href="#${k}" class="${long && !court(k) ? 'sec' : ''}"${k === ici ? ' aria-current="page"' : ''}>${svg(k)}<span>${x.nom}</span>${n[k] ? `<b>${n[k]}</b>` : ''}</a>`).join('') + (long ? `<a href="#plus" class="plus"${!court(ici) ? ' aria-current="page"' : ''}>${svg('plus')}<span>Plus</span></a>` : MAISON());
+  const n = { accueil: actifs().filter(i => K.R[i].acmd > 0).length, panier: nP(), inventaire: aVerifier().length }, L = LISTE().filter(([k]) => !simple() || (court(k) && (k !== 'panier' || panierOuvert()))), nomV = (k, x) => k === 'articles' ? nomStock() : x.nom, icV = k => k !== 'articles' ? k : { Sortie: 'S', Entrée: 'E' }[nomStock()] || k, long = !simple(), ici = VUES[v].de || v;
+  const h = L.map(([k, x]) => `<a href="#${k}" class="${long && !court(k) ? 'sec' : ''}"${k === ici ? ' aria-current="page"' : ''}>${svg(icV(k))}<span>${nomV(k, x)}</span>${n[k] ? `<b>${n[k]}</b>` : ''}</a>`).join('') + (long ? `<a href="#plus" class="plus"${!court(ici) ? ' aria-current="page"' : ''}>${svg('plus')}<span>Plus</span></a>` : MAISON());
   const N = $('#nav'); N.hidden = false; document.body.classList.add('app'); if (N.dataset.h !== h) { const f = N.contains(document.activeElement) && document.activeElement.getAttribute('href'); N.innerHTML = h; N.dataset.h = h; if (f) N.querySelector(`[href="${f}"]`)?.focus(); }
 }
-function dessineBarre(v) { const b = $('#barre'), n = nP(), oui = !!n && (v === 'articles' || v === 'article'); b.hidden = !oui; document.body.classList.toggle('avecbarre', oui); const t = `Panier : ${plur(n, 'article')}`; if (b.firstElementChild.textContent !== t) b.firstElementChild.innerHTML = svg('panier') + t; }
+function dessineBarre(v) { const b = $('#barre'), n = nP(), oui = !!n && panierOuvert() && (v === 'articles' || v === 'article'); b.hidden = !oui; document.body.classList.toggle('avecbarre', oui); const t = `Panier : ${plur(n, 'article')}`; if (b.firstElementChild.textContent !== t) b.firstElementChild.innerHTML = svg('panier') + t; }
 function dessineBandeau() {
   const b = $('#bandeau'); let h = '';
   if (demo) h = '<span>Exemple avec des données inventées : rien n’est enregistré.</span><button data-a="quitterdemo">Quitter l’exemple</button>';
@@ -476,7 +481,7 @@ const annule = async id => { const m = mvts.find(x => x.id === id); if (!m || K.
 const patiente = async id => { for (let k = 0; k < 40 && !D.commandes[id]; k++) await pause(50); };
 function bouge(i, n) {
   const x = panier[i]; if (!x) return; const q = Calc.net((x.q || 0) + n); if (n > 0 && x.t === 'S' && K.R[i].stock > 0 && q > K.R[i].stock && x.q <= K.R[i].stock) toast(`Stock : ${nb(K.R[i].stock)} seulement.`);
-  mets(i, Math.max(0, q)); dessine(); if (!panier[i]) (document.getElementById('s-' + i) || $('#vue h1'))?.focus({ preventScroll: true });
+  mets(i, Math.max(0, q)); dessine(); if (!panier[i]) (document.getElementById('s-' + i) || document.getElementById('e-' + i) || $('#vue h1'))?.focus({ preventScroll: true });
 }
 /* Impression : tous les articles, une colonne par donnée connue. Les prix et les seuils restent à l’administrateur. */
 const PAPIER = `@page{size:A4;margin:12mm 10mm 14mm;@bottom-right{content:counter(page) " / " counter(pages);font:9pt Arial}}@page large{size:A4 landscape}

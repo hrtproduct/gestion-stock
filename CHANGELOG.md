@@ -2,6 +2,11 @@
 
 ## 30 décembre 2026
 
+### Changé
+- À l’ouverture : son nom et son code de 4 chiffres, une seule fois par téléphone, puis Sortie, Entrée, Inventaire, et Réglages pour l’administrateur.
+- Un écran, une tâche : Entrée a son propre panier, Inventaire ne montre plus ni sortie ni entrée.
+- Les personnes sans code doivent en recevoir un de l’administrateur (Équipe, Comptes).
+
 ### Ajouté
 - Nom ou numéro de chantier sur les sorties : panier, historique, export.
 - Bouton « Retour chantier » pour tous : remet en stock et ne compte pas comme une livraison.
