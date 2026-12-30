@@ -1,6 +1,6 @@
 # Avant et après
 
-État de départ : étiquette Git `avant-audit-2026-12-30`.
+État de départ, pour revenir en arrière : commit `ab4459b`.
 
 | Domaine | Poids | Avant | Après |
 |---|---|---|---|
