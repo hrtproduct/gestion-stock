@@ -49,6 +49,7 @@ Les adresses actuelles, comme `TR2-D6`, restent valables. L’écran **Adresses*
 - **Sortie** : sorties et retours de chantier, avec un panier et le chantier, nom ou numéro (facultatif) ;
 - **Entrée** : livraisons, avec un panier séparé ;
 - **Inventaire** : comptage et changement d’adresse ;
+- **Historique** : retrouver toutes les saisies, par type (sortie, départ et retour chantier, entrée, inventaire, changement d’adresse), date, personne, article, adresse ou chantier ;
 - **Réglages**, pour l’administrateur seulement : tout, dont les commandes, les articles, les comptes et les réglages.
 
 Dans **Inventaire**, on cherche une adresse et on écrit la quantité vue au rayon : l’application calcule l’écart. On peut aussi y changer l’adresse d’un article.

@@ -14,12 +14,13 @@ const mem = { get: (s, k) => { try { return self[s].getItem(k); } catch { return
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- Données ---------- */
-const COLL = ['articles', 'fournisseurs', 'commandes', 'journal', 'connexions', 'utilisateurs', 'reglages'];
+const COLL = ['articles', 'fournisseurs', 'commandes', 'journal', 'adressages', 'connexions', 'utilisateurs', 'reglages'];
 const REEL = Object.fromEntries(COLL.map(c => [c, {}])); let D = REEL, baseR = null, pret = {}, erreurBase = '', lent = false;
 let base = null, demo = false, moi = null, connecte = false, lecture = false, dl = null, enLigne = new Set();
-let K = null, mvts = [], sale = true;
+let K = null, mvts = [], adrs = [], sale = true;
 const donnees = () => { if (sale) {
   mvts = []; for (const doc of Object.values(D.journal)) for (const [id, m] of Object.entries(doc.m || {})) if (m && isFinite(m.q) && m.i) mvts.push({ ...m, id });
+  adrs = []; for (const doc of Object.values(D.adressages || {})) for (const [id, m] of Object.entries(doc.m || {})) if (m?.i) adrs.push({ ...m, id, t: 'A', q: 0 });
   K = Calc.calcule({ items: D.articles, fours: D.fournisseurs, cdes: D.commandes, mvts, conf: D.reglages.general }); sale = false; } return K; };
 const fusion = (a, b) => { const o = { ...a }; for (const k in b) o[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? fusion(o[k] || {}, b[k]) : b[k]; return o; };
 
@@ -43,10 +44,12 @@ function baseReelle(db) {
     if (!demo) dessine();
   }, e => { clearTimeout(T); erreurBase = e.code || 'unavailable'; dessine(); });
   const fond = (c, id, v, connu) => verrou(c + id, () => un(async () => { const r = db.doc(c + '/' + id); const s = connu && pret[c] ? { exists: true } : await r.get(); return s.exists ? r.update(v) : r.set(v); }));
+  // En ligne, le serveur tient le registre des adresses. L’essai n’a pas de serveur : la page le remplit.
+  const registre = o => { if (self.SOCLE?.api) return; const n = {}; for (const i in o) { const a = REEL.articles[i]; if (a && 'lieu' in o[i] && (a.lieu || '') !== (o[i].lieu || '')) n[uid8()] = { i, u: moi.id, d: Date.now(), av: a.lieu || '', ap: o[i].lieu || '' }; } if (Object.keys(n).length) return () => consigne('adressages', n); };
   return {
     set: (c, id, v) => un(() => db.doc(c + '/' + id).set(v)),
-    merge: (c, id, v) => c === 'articles' ? fond(c, lotDe(id), { m: { [id]: v } }, lots[lotDe(id)]) : fond(c, id, v, REEL[c][id]),
-    async articles(o, avance) { const g = {}; for (const id in o) (g[lotDe(id)] ||= {})[id] = o[id]; let n = 0; for (const l in g) { await fond('articles', l, { m: g[l] }, lots[l]); avance?.(n += Object.keys(g[l]).length); } }
+    merge: (c, id, v) => c === 'articles' ? (n => fond(c, lotDe(id), { m: { [id]: v } }, lots[lotDe(id)]).then(() => n?.()))(registre({ [id]: v })) : fond(c, id, v, REEL[c][id]),
+    async articles(o, avance) { const g = {}, note = registre(o); for (const id in o) (g[lotDe(id)] ||= {})[id] = o[id]; let n = 0; for (const l in g) { await fond('articles', l, { m: g[l] }, lots[l]); avance?.(n += Object.keys(g[l]).length); } await note?.(); }
   };
 }
 /* Journaux groupés : un document par appareil et par mois, une entrée par mouvement. */
@@ -161,7 +164,7 @@ const ORDRE = { nom: 'Nom', ref: 'Numéro', lieu: 'Adresse' };
 const range = k => k === 'valeur' ? (a, b) => K.R[b].valeur - K.R[a].valeur : k === 'nom' ? tri : (a, b) => parAdr(art(a)[k] || '~', art(b)[k] || '~') || tri(a, b);
 const optTri = () => Object.entries({ ...ORDRE, ...(simple() ? {} : { valeur: 'Valeur' }) }).map(([k, t]) => `<option value="${k}"${filtre.tri === k ? ' selected' : ''}>${t}</option>`).join('');
 const etiq = () => { const x = filtre.par === 'lieu' ? exAdr() : PAR[filtre.par][1]; return PAR[filtre.par][0] + (x ? `<small>Exemple : ${esc(x)}</small>` : ''); };
-const LOT = 50, filtre = { par: '', ad: '', iq: '', iv: '', tri: 'nom', q: '', al: '', etat: '', jt: '', ju: '', jq: '', jn: 60, n: LOT };
+const LOT = 50, filtre = { par: '', ad: '', iq: '', iv: '', tri: 'nom', q: '', al: '', etat: '', jt: '', ju: '', jq: '', jd: '', jj: '', jn: 60, n: LOT };
 const vide = (t, p, b = '', h = 'h2') => `<div class="vide"><${h}>${t}</${h}><p>${p}</p>${b ? `<div class="act">${b}</div>` : ''}</div>`;
 const titre = (t, act = '', sous = '') => `<div class="titre"><div><h1 tabindex="-1">${t}</h1>${sous ? `<p class="s">${sous}</p>` : ''}</div>${act ? `<div class="act">${act}</div>` : ''}</div>`;
 const optF = v => `<option value="">Sans fournisseur</option>` + Object.keys(D.fournisseurs).sort((a, b) => nomF(a).localeCompare(nomF(b), 'fr')).map(f => `<option value="${esc(f)}"${f === v ? ' selected' : ''}>${esc(nomF(f))}</option>`).join('');
@@ -259,11 +262,11 @@ ${tard.length ? `<section><h2>Quand vous avez le temps</h2><div class="pan">${ta
       return bloc('Nouvelles adresses', g, 'Allée ') + bloc('Adresses actuelles', h, ''); } },
 
   journal: { nom: 'Historique', o: 5, coque: () => `${titre('Historique', peut('commande') ? '<button data-a="exporterj">Exporter</button>' : '')}
-<label for="jq">Chercher un article ou un chantier<input id="jq" type="search" data-f="jq" autocomplete="off" value="${esc(filtre.jq)}"></label><div class="outils"><label for="jt">Mouvement<select id="jt" data-f="jt"><option value="">Tous</option><option value="S">Sorties</option><option value="E">Entrées</option><option value="I">Corrections</option></select></label><label for="ju">Personne<select id="ju" data-f="ju"><option value="">Tout le monde</option>${Object.keys(D.utilisateurs).map(u => `<option value="${esc(u)}">${esc(nomU(u))}</option>`).join('')}</select></label></div><div id="corps"></div>`,
+<label for="jq">Chercher un article, une adresse ou un chantier<input id="jq" type="search" data-f="jq" autocomplete="off" value="${esc(filtre.jq)}"></label><div class="outils tri">${choixJ('jt', 'Type de saisie', GENRES)}${choixJ('jd', 'Date', QUAND)}<label for="jj" id="bjj"${filtre.jd === 'jour' ? '' : ' hidden'}>Quel jour ?<input id="jj" type="date" data-f="jj" value="${esc(filtre.jj)}"></label>${choixJ('ju', 'Personne', { '': 'Toutes', ...Object.fromEntries(Object.keys(D.utilisateurs).map(u => [u, nomU(u)])) })}</div><div id="corps"></div>`,
     corps() {
-      const q = filtre.jq.trim(), l = mvts.filter(m => m.t !== 'X' && (!filtre.jt || m.t === filtre.jt) && (!filtre.ju || m.u === filtre.ju) && (!q || trouve(m.i, q) || plat((m.c || '') + ' ' + (m.h || '')).includes(plat(q)))).sort((a, b) => b.d - a.d);
-      if (!l.length) return mvts.length ? vide('Aucun mouvement trouvé', 'Changez la recherche ou les filtres.', '<button data-a="effacej">Tout effacer</button>') : vide('Aucun mouvement', 'Chaque sortie et chaque entrée s’inscrira ici, avec la personne et l’heure.');
-      let h = '', j = ''; for (const m of l.slice(0, filtre.jn)) { const x = JOURS(m.d); if (x !== j) { h += `${j ? '</ul></div>' : ''}<h2 class="jour">${x}</h2><div class="pan"><ul>`; j = x; } h += ligneMvt(m, true); }
+      const l = saisies(), filtres = filtre.jq || filtre.jt || filtre.ju || filtre.jd; $('#bjj').hidden = filtre.jd !== 'jour';
+      if (!l.length) return mvts.length || adrs.length ? vide('Aucune saisie trouvée', filtre.jt === 'A' ? 'Les changements d’adresse sont gardés depuis le 30 décembre 2026.' : 'Changez la recherche ou les filtres.', '<button data-a="effacej">Tout effacer</button>') : vide('Aucune saisie', 'Chaque sortie, entrée, comptage et changement d’adresse s’inscrira ici, avec la personne et l’heure.');
+      let h = `<div class="bilan"><p class="s" role="status">${plur(l.length, 'saisie')}</p>${filtres ? '<button class="l" data-a="effacej">Tout effacer</button>' : ''}</div>`, j = ''; for (const m of l.slice(0, filtre.jn)) { const x = JOURS(m.d); if (x !== j) { h += `${j ? '</ul></div>' : ''}<h2 class="jour">${x}</h2><div class="pan"><ul>`; j = x; } h += ligneMvt(m, true); }
       return h + '</ul></div>' + (l.length > filtre.jn ? '<button data-a="plusj">Afficher la suite</button>' : ''); } },
 
   equipe: { nom: 'Équipe', o: 6, si: 'admin', corps() {
@@ -298,9 +301,20 @@ ${simple() ? `<div class="pan menu"><ul><li><a href="#journal">${svg('journal')}
 
   plus: { nom: 'Plus', corps: () => `${titre('Plus')}<div class="pan menu"><ul>${LISTE().filter(([k]) => !court(k)).map(([k, x]) => `<li><a href="#${k}">${svg(k)}${x.nom}</a></li>`).join('')}<li>${SOC('accueil', svg('maison') + 'Accueil')}</li></ul></div>${peut('article') || peut('commande') ? `<h2 class="jour">Articles</h2><div class="pan menu">${peut('article') ? `<button data-a="article"${wr()}>Ajouter un article</button><button data-a="importer"${wr()}>Importer un fichier</button>` : ''}<button data-a="exporter">Exporter le stock</button></div>` : ''}` }
 };
+// Chaque saisie a un seul genre. Une sortie avec un chantier est un départ chantier : on la retrouve aussi dans les sorties.
+const GENRES = { '': 'Tout', S: 'Sorties', C: 'Départs chantier', R: 'Retours chantier', E: 'Entrées', I: 'Inventaire', A: 'Changements d’adresse', D: 'Stock de départ' };
+const QUAND = { '': 'Toutes', 0: 'Aujourd’hui', 6: '7 jours', 29: '30 jours', jour: 'Choisir' };
+const MOTG = { S: 'Sortie', R: 'Retour chantier', E: 'Entrée', I: 'Inventaire', A: 'Changement d’adresse', D: 'Stock de départ' }, ICOG = { S: 'S', C: 'S', R: 'R', E: 'E', I: 'inventaire', A: 'adresses', D: 'articles' };
+const genre = m => m.r === 'retour' ? 'R' : m.r === 'initial' ? 'D' : m.t === 'I' || ['import', 'zero'].includes(m.r) ? 'I' : m.t;
+const motGenre = m => m.t === 'S' && m.h ? 'Départ chantier' : MOTG[genre(m)];
+const choixJ = (id, l, o) => `<label for="${id}">${l}<select id="${id}" data-f="${id}">${Object.entries(o).sort(([a], [b]) => (a !== '') - (b !== '')).map(([k, t]) => `<option value="${esc(k)}"${filtre[id] === k ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+function saisies() {
+  const q = filtre.jq.trim(), p = plat(q), t = filtre.jt, auj = Calc.jour(Date.now()), du = { 0: auj, 6: auj - 6, 29: auj - 29 }[filtre.jd];
+  return [...mvts, ...adrs].filter(m => m.t !== 'X' && (!t || (t === 'C' ? m.t === 'S' && m.h : genre(m) === t)) && (!filtre.ju || m.u === filtre.ju) && (du === undefined || Calc.jour(m.d) >= du) && (filtre.jd !== 'jour' || !filtre.jj || isoJ(m.d) === filtre.jj) && (!q || trouve(m.i, q) || plat([m.c, m.h, m.av, m.ap].filter(Boolean).join(' ')).includes(p))).sort((a, b) => b.d - a.d);
+}
 function ligneMvt(m, avecArt) {
-  const an = K.annules.has(m.id), qui = an && mvts.find(x => x.t === 'X' && x.a === m.id), quoi = m.r === 'retour' ? NOMT.R : NOMT[m.t] || 'Correction', mo = m.r && !['conso', 'achat', 'compte', 'retour'].includes(m.r) && MOTIF[m.r];
-  return `<li><div class="li mvt"><span class="n">${avecArt ? esc(art(m.i).nom) : quoi}<small>${esc([avecArt ? quoi : JOURS(m.d), mo, m.o && D.commandes[m.o]?.num, m.t === 'I' && 'compté ' + nb(m.n), m.h && 'Chantier ' + m.h, m.k > 0 && 'le stock affichait ' + nb(Calc.net(-m.q - m.k)), m.c].filter(Boolean).join(' · '))}</small></span><span class="q d${an ? ' barre-non' : ''}">${m.q > 0 ? '+' : ''}${nb(m.q).replace('-', '−')}${art(m.i).unite ? ' ' + esc(art(m.i).unite) : ''}</span><small>${esc(nomU(m.u))}, ${heure(m.d)}</small>${an ? `<small class="d">Annulé${qui ? ' par ' + esc(nomU(qui.u)) : ''}</small>` : m.u !== moi.id && !peut('inventaire') ? '<span></span>' : `<button class="${aConf === m.id ? 'd' : 'l'}" id="x-${esc(m.id)}" data-a="annuler" data-id="${esc(m.id)}"${aConf === m.id ? '' : ` aria-label="Annuler ${quoi.toLowerCase()} ${esc(art(m.i).nom)}"`}${wr()}>${aConf === m.id ? 'Confirmer l’annulation' : 'Annuler'}</button>`}</div></li>`;
+  const an = K.annules.has(m.id), qui = an && mvts.find(x => x.t === 'X' && x.a === m.id), quoi = motGenre(m), mo = m.r && !['conso', 'achat', 'compte', 'retour', 'initial'].includes(m.r) && MOTIF[m.r];
+  return `<li><div class="li mvt"><span class="n">${avecArt ? `<a href="${lien(m.i)}">${esc(art(m.i).nom)}</a>` : quoi}${avecArt ? `<span class="genre g${genre(m)}">${svg(ICOG[genre(m)])}${quoi}</span>` : ''}<small>${esc([avecArt ? art(m.i).ref && 'N° ' + art(m.i).ref : JOURS(m.d), mo, m.t === 'A' && `de ${m.av || 'sans adresse'} à ${m.ap || 'sans adresse'}`, m.o && D.commandes[m.o]?.num, m.t === 'I' && 'compté ' + nb(m.n), m.h && 'Chantier ' + m.h, m.k > 0 && 'le stock affichait ' + nb(Calc.net(-m.q - m.k)), m.c].filter(Boolean).join(' · '))}</small></span>${m.t === 'A' ? `<span></span><small>${esc(nomU(m.u))}, ${heure(m.d)}</small><span></span></div></li>` : `<span class="q d${an ? ' barre-non' : ''}">${m.q > 0 ? '+' : ''}${nb(m.q).replace('-', '−')}${art(m.i).unite ? ' ' + esc(art(m.i).unite) : ''}</span><small>${esc(nomU(m.u))}, ${heure(m.d)}</small>${an ? `<small class="d">Annulé${qui ? ' par ' + esc(nomU(qui.u)) : ''}</small>` : m.u !== moi.id && !peut('inventaire') ? '<span></span>' : `<button class="${aConf === m.id ? 'd' : 'l'}" id="x-${esc(m.id)}" data-a="annuler" data-id="${esc(m.id)}"${aConf === m.id ? '' : ` aria-label="Annuler ${quoi.toLowerCase()} ${esc(art(m.i).nom)}"`}${wr()}>${aConf === m.id ? 'Confirmer l’annulation' : 'Annuler'}</button>`}</div></li>`}`;
 }
 function ligneCde(id) { const c = D.commandes[id], o = K.O[id]; return `<li><button class="li cd" id="c-${esc(id)}" data-a="commande" data-id="${esc(id)}"><span class="n">${esc(nomF(c.four))}<small>${esc(c.num)} · ${esc(nomU(c.u))}</small></span><span class="d q">${eur(o.total)}</span><small>${plur(o.lignes.length, 'article')}${o.ouverte && c.prevue ? ', prévue le ' + dj(c.prevue) : ''}</small><span class="et ${o.retard ? 'retard' : o.st}">${o.retard ? 'En retard' : STC[o.st]}</span></button></li>`; }
 
@@ -308,14 +322,14 @@ function ligneCde(id) { const c = D.commandes[id], o = K.O[id]; return `<li><but
 let vueMontee = '', dernier = ''; const places = {};
 const permis = k => !VUES[k].si || peut(VUES[k].si);
 const LISTE = () => Object.entries(VUES).filter(([k, x]) => x.o && permis(k)).sort((a, b) => a[1].o - b[1].o);
-const vue = () => { const [h, ...r] = location.hash.slice(1).split('/'); let a = r.join('/'); try { a = decodeURIComponent(a); } catch {} return VUES[h] && permis(h) ? [h, a] : [self.SOCLE?.mode === 'inventaire' && !demo ? 'inventaire' : actifs().length || !permis('accueil') ? 'articles' : 'accueil', '']; };
+const vue = () => { const [h, ...r] = location.hash.slice(1).split('/'); let a = r.join('/'); try { a = decodeURIComponent(a); } catch {} return VUES[h] && permis(h) ? [h, a] : [!demo && { inventaire: 'inventaire', historique: 'journal' }[self.SOCLE?.mode] ? { inventaire: 'inventaire', historique: 'journal' }[SOCLE.mode] : actifs().length || !permis('accueil') ? 'articles' : 'accueil', '']; };
 const ATTENTE = '<h1>Stock</h1><p role="status">Chargement…</p><div class="sq" aria-hidden="true"><i></i><i></i><i></i></div>';
 function dessine() {
   dessineBandeau();
   if (!connecte) return;
   if (!demo && !COLL.every(c => pret[c])) { if (!vueMontee) $('#vue').innerHTML = erreurBase ? vide('Les données ne répondent pas', 'Rien n’est perdu. Rouvrez la page.', '<button class="p" data-a="recharge">Rouvrir la page</button>', 'h1') : ATTENTE; return; }
   donnees(); const [v, a] = vue(), V = VUES[v], cle = v + '/' + a, neuf = vueMontee !== cle; dessineNav(v); dessineBarre(v);
-  if (neuf) { $('#papier')?.remove(); if (vueMontee) places[vueMontee] = scrollY; if (v !== 'panier') { fin = null; errP = {}; } aConf = ''; $('#vue').innerHTML = V.coque ? V.coque() : '<div id="corps"></div>'; if (v === 'journal') { $('#jt').value = filtre.jt; $('#ju').value = filtre.ju; } dernier = ''; }
+  if (neuf) { $('#papier')?.remove(); if (vueMontee) places[vueMontee] = scrollY; if (v !== 'panier') { fin = null; errP = {}; } aConf = ''; $('#vue').innerHTML = V.coque ? V.coque() : '<div id="corps"></div>'; dernier = ''; }
   if (V.corps) { const h = V.corps(a), c = $('#corps'); if (h !== dernier) { const f = document.activeElement?.id, dans = c.contains(document.activeElement), ouverts = [...c.querySelectorAll('details[open]')].map(x => x.id); c.innerHTML = dernier = h; for (const o of ouverts) { const x = document.getElementById(o); if (x) x.open = true; } if (dans && f) document.getElementById(f)?.focus({ preventScroll: true }); } }
   if (neuf) {
     document.title = (v === 'article' ? art(a).nom : V.nom) + ' · Gestion de stock';
@@ -333,7 +347,7 @@ function previens(v) {
 }
 const court = k => ['inventaire', 'articles', 'panier'].includes(k), MAISON = () => `<a href="#" data-a="socle" data-k="accueil">${svg('maison')}<span>Accueil</span></a>`;
 function dessineNav(v) {
-  const n = { accueil: actifs().filter(i => K.R[i].acmd > 0).length, panier: nP(), inventaire: aVerifier().length }, L = LISTE().filter(([k]) => !simple() || (court(k) && (k !== 'panier' || panierOuvert()))), nomV = (k, x) => k === 'articles' ? nomStock() : x.nom, icV = k => k !== 'articles' ? k : { Sortie: 'S', Entrée: 'E' }[nomStock()] || k, long = !simple(), ici = VUES[v].de || v;
+  const n = { accueil: actifs().filter(i => K.R[i].acmd > 0).length, panier: nP(), inventaire: aVerifier().length }, L = LISTE().filter(([k]) => !simple() || (k === 'journal' ? self.SOCLE?.mode === 'historique' : court(k) && (k !== 'panier' || panierOuvert()))), nomV = (k, x) => k === 'articles' ? nomStock() : x.nom, icV = k => k !== 'articles' ? k : { Sortie: 'S', Entrée: 'E' }[nomStock()] || k, long = !simple(), ici = VUES[v].de || v;
   const h = L.map(([k, x]) => `<a href="#${k}" class="${long && !court(k) ? 'sec' : ''}"${k === ici ? ' aria-current="page"' : ''}>${svg(icV(k))}<span>${nomV(k, x)}</span>${n[k] ? `<b>${n[k]}</b>` : ''}</a>`).join('') + (long ? `<a href="#plus" class="plus"${!court(ici) ? ' aria-current="page"' : ''}>${svg('plus')}<span>Plus</span></a>` : MAISON());
   const N = $('#nav'); N.hidden = false; document.body.classList.add('app'); if (N.dataset.h !== h) { const f = N.contains(document.activeElement) && document.activeElement.getAttribute('href'); N.innerHTML = h; N.dataset.h = h; if (f) N.querySelector(`[href="${f}"]`)?.focus(); }
 }
@@ -520,8 +534,8 @@ const ACT = {
   async supradr(d) { oblige(!adresses()[d.c]?.length, 'Un article vient d’être rangé à cette adresse.'); await base.merge('reglages', 'adresses', { l: { [d.c]: null } }); ferme(); toast('Adresse supprimée.', ['Remettre', () => base.merge('reglages', 'adresses', { l: { [d.c]: 1 } })]); },
   puce: d => { filtre.al = d.k; filtre.n = LOT; dessine(); }, voir: d => { if (d.k === 'recompter' && peut('inventaire')) { Object.assign(filtre, { iv: '1', iq: '' }); location.hash = 'inventaire'; return; } Object.assign(filtre, { al: d.k, q: '', etat: '' }); location.hash = 'articles'; },
   suite: () => { filtre.n += LOT; dessine(); }, effaceq: () => { filtre.q = $('#fq').value = ''; dessine(); $('#fq').focus(); },
-  effacef: () => { Object.assign(filtre, { al: '', etat: '' }); vueMontee = ''; dessine(); $('#fq').focus(); }, effacej: () => { Object.assign(filtre, { jq: '', jt: '', ju: '' }); vueMontee = ''; dessine(); $('#jq').focus(); },
-  histo: d => { Object.assign(filtre, { jq: art(d.i).nom, jt: '', ju: '', jn: 60 }); location.hash = 'journal'; },
+  effacef: () => { Object.assign(filtre, { al: '', etat: '' }); vueMontee = ''; dessine(); $('#fq').focus(); }, effacej: () => { Object.assign(filtre, { jq: '', jt: '', ju: '', jd: '', jj: '' }); vueMontee = ''; dessine(); $('#jq').focus(); },
+  histo: d => { Object.assign(filtre, { jq: art(d.i).nom, jt: '', ju: '', jd: '', jj: '', jn: 60 }); location.hash = 'journal'; },
   prendre(d) { tais(); mets(d.i, 1, d.t); dessine(); const k = document.getElementById('k-' + d.i); k?.focus({ preventScroll: true }); k?.scrollIntoView({ block: 'nearest' }); },
   chantier(d) { gardeCh(nomCh(d.k) === nomCh(chantier) ? '' : d.k); dessine(); },
   confirme(d) { panier[d.i].ok = panier[d.i].q; delete errP[d.i]; gardePanier(); dessine(); $('.valide .p')?.focus({ preventScroll: true }); },
@@ -541,7 +555,7 @@ const ACT = {
   async solder(d) { await base.merge('commandes', d.id, { statut: 'soldee' }); ferme(); toast('Commande close.', ['Rouvrir', () => base.merge('commandes', d.id, { statut: 'envoyee' })]); },
   imprimer: () => ouvre('imprimer'),
   exporter: () => sauve('stock-' + isoJ(Date.now()) + '.csv', [['nom', 'référence', 'référence fournisseur', 'unité', 'stock', 'prix', 'fournisseur', 'délai', 'emplacement', 'conditionnement', 'conso mois', 'classe', 'sécurité', 'point de commande', 'niveau cible', 'en commande', 'à commander', 'état'], ...actifs().sort(tri).map(i => { const a = art(i), r = K.R[i]; return [a.nom, a.ref, a.refF, a.unite, r.stock, Calc.net(r.pmp), a.four ? nomF(a.four) : '', r.L, a.lieu, a.lot || 1, Calc.net(r.d * 30), r.abc, r.ss, r.rop, r.cible, r.encours, r.acmd, ETAT[r.etat]]; })]),
-  exporterj: () => sauve('journal-' + isoJ(Date.now()) + '.csv', [['date', 'article', 'référence', 'quantité', 'motif', 'personne', 'chantier', 'commentaire', 'annulé'], ...mvts.filter(m => m.t !== 'X').sort((a, b) => b.d - a.d).map(m => [dt(m.d), art(m.i).nom, art(m.i).ref, m.q, MOTIF[m.r], nomU(m.u), m.h, m.c, K.annules.has(m.id) ? 'oui' : ''])]),
+  exporterj: () => sauve('historique-' + isoJ(Date.now()) + '.csv', [['date', 'saisie', 'article', 'numéro', 'quantité', 'compté', 'chantier', 'ancienne adresse', 'nouvelle adresse', 'motif', 'personne', 'commentaire', 'annulé'], ...saisies().map(m => [dt(m.d), motGenre(m), art(m.i).nom, art(m.i).ref, m.t === 'A' ? '' : m.q, m.n, m.h, m.av, m.ap, MOTIF[m.r], nomU(m.u), m.c, K.annules.has(m.id) ? 'oui' : ''])]),
   demo: () => lanceDemo(), quitterdemo: () => { mem.set('sessionStorage', 'stock.demo', null); location.reload(); }
 };
 // champ : identifiant du champ à corriger, où le message s’affiche.

@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS prive(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS signales(i TEXT PRIMARY KEY, etat TEXT);`);
 
 /* ---------- Documents : en mémoire, écrits aussitôt dans la base ---------- */
-const COLL = ['articles', 'fournisseurs', 'commandes', 'journal', 'connexions', 'reglages'];
+const COLL = ['articles', 'fournisseurs', 'commandes', 'journal', 'adressages', 'connexions', 'reglages'];
 const M = Object.fromEntries(COLL.map(c => [c, new Map()]));
 for (const r of bd.prepare('SELECT * FROM docs').all()) M[r.c]?.set(r.id, { v: r.v, data: JSON.parse(r.data) });
 const insDoc = bd.prepare('INSERT INTO docs VALUES(?,?,?,?) ON CONFLICT(c,id) DO UPDATE SET v=excluded.v, data=excluded.data');
@@ -122,21 +122,28 @@ function ecrisJournal(doc, v, u) {
   }
   const n = { m: { ...(M.journal.get(doc)?.data.m), ...neuf } }; verif(JSON.stringify(n).length < 1e6, 'Document trop volumineux.'); return range('journal', doc, n);
 }
+// Registre des changements d’adresse, tenu par le serveur : un document par mois, 500 lignes au plus par document.
+function noteAdresses(old, n, u) {
+  const L = Object.entries(n.m || {}).filter(([i, a]) => objet(old?.m?.[i]) && (old.m[i].lieu || '') !== (a.lieu || '')); if (!L.length) return;
+  const mois = new Date().toISOString().slice(0, 7), d = Date.now(); let k = 0; const nb = () => Object.keys(M.adressages.get(mois + '_' + k)?.data.m || {}).length; while (nb() >= 500) k++;
+  const neuf = Object.fromEntries(L.map(([i, a]) => [crypto.randomBytes(8).toString('hex'), { i, u: u.id, d, av: String(old.m[i].lieu || '').slice(0, 60), ap: String(a.lieu || '').slice(0, 60) }]));
+  const id = mois + '_' + k; range('adressages', id, { m: { ...M.adressages.get(id)?.data.m, ...neuf } });
+}
 const STATUTS = ['brouillon', 'envoyee', 'soldee', 'annulee'];
 // Changer l’adresse d’articles qui existent, et rien d’autre : ouvert à tous.
 const queAdresse = (v, old) => objet(old) && Object.keys(v).join() === 'm' && objet(v.m) && Object.entries(v.m).every(([i, a]) => Object.hasOwn(old.m, i) && objet(a) && Object.keys(a).join() === 'lieu' && typeof a.lieu === 'string' && a.lieu.length <= 60);
 function ecris({ op, c, id, v }, u) {
-  verif(['set', 'merge'].includes(op) && M[c] && c !== 'connexions' && typeof id === 'string' && ID.test(id) && objet(v), 'Écriture non valable.');
+  verif(['set', 'merge'].includes(op) && M[c] && !['connexions', 'adressages'].includes(c) && typeof id === 'string' && ID.test(id) && objet(v), 'Écriture non valable.');
   if (c === 'journal') return ecrisJournal(id, v, u);
   const old = M[c].get(id)?.data; let n = op === 'set' ? v : fusion(old || {}, v);
   if (c === 'commandes') { peut(u, 'commande'); verif(STATUTS.includes(n.statut) && objet(n.lignes) && Object.entries(n.lignes).every(([i, l]) => ID.test(i) && objet(l) && nombre(l.q) && l.q >= 0), 'Commande non valable.'); n = { ...n, u: old?.u || u.id, d: old?.d || Date.now() }; if (n.statut === 'envoyee' && !old?.envu) Object.assign(n, { envu: u.id, envoi: Date.now() }); }
   else if (c === 'reglages' && id === 'adresses') { const L = Object.keys(objet(n.l) ? n.l : {}); verif(objet(n.l) && L.length <= 20000 && L.every(x => /^[A-Z0-9]{1,6}(-[A-Z0-9]{1,6}){0,3}$/.test(x)), 'Adresse non valable.'); }
   else if (c === 'reglages') verif(u.admin, 'Réservé aux administrateurs.', 'droit', 403); else if (!(c === 'articles' && op === 'merge' && queAdresse(v, old))) peut(u, 'article');
-  verif(JSON.stringify(n).length < 1e6, 'Document trop volumineux.'); return range(c, id, n);
+  verif(JSON.stringify(n).length < 1e6, 'Document trop volumineux.'); const fait = range(c, id, n); if (c === 'articles') noteAdresses(old, n, u); return fait;
 }
 function restaure(s) {
   verif(objet(s) && s.format === 'gestion-stock-1' && objet(s.docs), 'Ce fichier n’est pas une sauvegarde de l’application.'); verif(!M.articles.size && !M.journal.size, 'La base contient déjà des articles : la sauvegarde ne se charge que dans une base vide.', 'refus', 409);
-  const L = []; for (const c of ['articles', 'fournisseurs', 'commandes', 'journal', 'reglages']) for (const [id, d] of Object.entries(s.docs[c] || {})) { verif(ID.test(id) && objet(d) && (!['articles', 'journal'].includes(c) || objet(d.m) && Object.values(d.m).every(m => objet(m) && (c === 'articles' || typeof m.i === 'string' && nombre(m.q) && Number.isFinite(m.d)))), 'Sauvegarde abîmée : rien n’a été chargé.'); L.push([c, id, d]); }
+  const L = []; for (const c of ['articles', 'fournisseurs', 'commandes', 'journal', 'adressages', 'reglages']) for (const [id, d] of Object.entries(s.docs[c] || {})) { verif(ID.test(id) && objet(d) && (!['articles', 'journal', 'adressages'].includes(c) || objet(d.m) && Object.values(d.m).every(m => objet(m) && (c === 'articles' || typeof m.i === 'string' && (c === 'adressages' || nombre(m.q)) && Number.isFinite(m.d)))), 'Sauvegarde abîmée : rien n’a été chargé.'); L.push([c, id, d]); }
   ctx.storage.transactionSync(() => { for (const [c, id, d] of L) insDoc.run(c, id, 1, JSON.stringify(d)); });
   for (const [c, id, d] of L) M[c].set(id, { v: 1, data: d }); diffuse({ recharge: true });
 }
