@@ -191,7 +191,7 @@ const VUES = {
       let h = '', d = null; for (const i of l.slice(0, filtre.n)) { const c = art(i).lieu || ''; if (c !== d) { h += `${d === null ? '' : '</ul></section>'}<section class="pan rayon"><h2>${plaque(i)}</h2>${detailAdr(c) ? `<p class="s">${esc(detailAdr(c))}</p>` : ''}<ul>`; d = c; } h += ligneInv(i); }
       return `${p}<p class="s" role="status">${plur(l.length, 'article')}</p>${h}</ul></section>${l.length > filtre.n ? `<button data-a="suite">Afficher ${nb(Math.min(LOT, l.length - filtre.n))} articles de plus</button>` : ''}`; } },
 
-  articles: { nom: 'Stock', o: 1, coque: () => `${titre(nomStock(), peut('article') ? `<div class="act adm"><button data-a="importer"${wr()}>Importer un fichier</button><button data-a="exporter">Exporter</button><button data-a="article"${wr()}>Ajouter un article</button></div>` : '')}
+  articles: { nom: 'Stock', o: 1, coque: () => `${titre(nomStock(), peut('article') ? `<div class="act adm"><button data-a="importer"${wr()}>Importer un fichier</button><button data-a="exporter">Exporter vers Excel</button><button data-a="article"${wr()}>Ajouter un article</button></div>` : '')}
 <div class="par" role="group" aria-label="Chercher par">${[['nom', 'Nom'], ['ref', 'Numéro'], ['lieu', 'Adresse']].map(([k, t]) => `<button type="button" data-a="par" data-k="${k}" aria-pressed="${filtre.par === k}">${k === 'lieu' ? svg('adresses') : ''}${t}</button>`).join('')}</div>
 <div class="cherche"><label for="fq"><span id="lfq">${etiq()}</span><input id="fq" type="search" data-f="q" autocomplete="off" enterkeyhint="search" value="${esc(filtre.q)}"></label></div>
 <div id="puces" class="puces"${simple() ? ' hidden' : ''} role="group" aria-label="Filtrer par alerte"></div>${peut('commande') || peut('article') ? `<div class="outils adm"><label for="fe">État<select id="fe" data-f="etat"><option value="">Tous</option>${GRAV.map(e => `<option value="${e}"${filtre.etat === e ? ' selected' : ''}>${ETAT[e]}</option>`).join('')}<option value="archive"${filtre.etat === 'archive' ? ' selected' : ''}>Archivés</option></select></label></div>` : ''}<div class="rang"><label for="fo">Ranger par<select id="fo" data-f="tri">${optTri()}</select></label><button type="button" data-a="imprimer">${svg('papier')}Imprimer</button></div><p id="compte" class="s" role="status"></p><div id="corps"></div>`,
@@ -261,7 +261,7 @@ ${tard.length ? `<section><h2>Quand vous avez le temps</h2><div class="pan">${ta
       for (const c of L) ((creees()[c] ? g : h)[c.split('-')[0]] ||= []).push(c); const bloc = (t, o, p) => Object.keys(o).length ? `<h2 class="jour">${t}</h2><div class="pan">${Object.keys(o).sort(parAdr).map(k => `<details id="g-${esc(p + k)}"><summary>${esc(p + k)} : ${plur(o[k].length, 'adresse')}</summary><ul>${o[k].map(li).join('')}</ul></details>`).join('')}</div>` : '';
       return bloc('Nouvelles adresses', g, 'Allée ') + bloc('Adresses actuelles', h, ''); } },
 
-  journal: { nom: 'Historique', o: 5, coque: () => `${titre('Historique', peut('commande') ? '<button data-a="exporterj">Exporter</button>' : '')}
+  journal: { nom: 'Historique', o: 5, coque: () => `${titre('Historique', peut('commande') ? '<button data-a="exporterj">Exporter vers Excel</button>' : '')}
 <label for="jq">Chercher un article, une adresse ou un chantier<input id="jq" type="search" data-f="jq" autocomplete="off" value="${esc(filtre.jq)}"></label><div class="outils tri">${choixJ('jt', 'Type de saisie', GENRES)}${choixJ('jd', 'Date', QUAND)}<label for="jj" id="bjj"${filtre.jd === 'jour' ? '' : ' hidden'}>Quel jour ?<input id="jj" type="date" data-f="jj" value="${esc(filtre.jj)}"></label>${choixJ('ju', 'Personne', { '': 'Toutes', ...Object.fromEntries(Object.keys(D.utilisateurs).map(u => [u, nomU(u)])) })}</div><div id="corps"></div>`,
     corps() {
       const l = saisies(), filtres = filtre.jq || filtre.jt || filtre.ju || filtre.jd; $('#bjj').hidden = filtre.jd !== 'jour';
@@ -299,7 +299,7 @@ ${simple() ? `<div class="pan menu"><ul><li><a href="#journal">${svg('journal')}
 <section class="pan"><h2>Installer sur le téléphone</h2><p><strong>iPhone</strong> : ouvrez cette page dans Safari, touchez Partager, puis « Sur l’écran d’accueil ».</p><p style="margin-top:8px"><strong>Android</strong> : ouvrez-la dans Chrome, touchez les trois points, puis « Ajouter à l’écran d’accueil ».</p></section>
 <div class="act" style="margin-top:32px">${SOC('accueil', svg('maison') + 'Accueil', 'p')}${SOC('sortir', 'Changer de personne')}${SOCLE.mdp ? SOC('motDePasse', 'Changer de mot de passe') : ''}</div>`; } },
 
-  plus: { nom: 'Plus', corps: () => `${titre('Plus')}<div class="pan menu"><ul>${LISTE().filter(([k]) => !court(k)).map(([k, x]) => `<li><a href="#${k}">${svg(k)}${x.nom}</a></li>`).join('')}<li>${SOC('accueil', svg('maison') + 'Accueil')}</li></ul></div>${peut('article') || peut('commande') ? `<h2 class="jour">Articles</h2><div class="pan menu">${peut('article') ? `<button data-a="article"${wr()}>Ajouter un article</button><button data-a="importer"${wr()}>Importer un fichier</button>` : ''}<button data-a="exporter">Exporter le stock</button></div>` : ''}` }
+  plus: { nom: 'Plus', corps: () => `${titre('Plus')}<div class="pan menu"><ul>${LISTE().filter(([k]) => !court(k)).map(([k, x]) => `<li><a href="#${k}">${svg(k)}${x.nom}</a></li>`).join('')}<li>${SOC('accueil', svg('maison') + 'Accueil')}</li></ul></div>${peut('article') || peut('commande') ? `<h2 class="jour">Articles</h2><div class="pan menu">${peut('article') ? `<button data-a="article"${wr()}>Ajouter un article</button><button data-a="importer"${wr()}>Importer un fichier</button>` : ''}<button data-a="exporter">Exporter le stock vers Excel</button></div>` : ''}` }
 };
 // Chaque saisie a un seul genre. Une sortie avec un chantier est un départ chantier : on la retrouve aussi dans les sorties.
 const GENRES = { '': 'Tout', S: 'Sorties', C: 'Départs chantier', R: 'Retours chantier', E: 'Entrées', I: 'Inventaire', A: 'Changements d’adresse', D: 'Stock de départ' };
@@ -312,8 +312,9 @@ function saisies() {
   const q = filtre.jq.trim(), p = plat(q), t = filtre.jt, auj = Calc.jour(Date.now()), du = { 0: auj, 6: auj - 6, 29: auj - 29 }[filtre.jd];
   return [...mvts, ...adrs].filter(m => m.t !== 'X' && (!t || (t === 'C' ? m.t === 'S' && m.h : genre(m) === t)) && (!filtre.ju || m.u === filtre.ju) && (du === undefined || Calc.jour(m.d) >= du) && (filtre.jd !== 'jour' || !filtre.jj || isoJ(m.d) === filtre.jj) && (!q || trouve(m.i, q) || plat([m.c, m.h, m.av, m.ap].filter(Boolean).join(' ')).includes(p))).sort((a, b) => b.d - a.d);
 }
+const precision = m => m.r && !['conso', 'achat', 'compte', 'retour', 'initial'].includes(m.r) ? MOTIF[m.r] : '';
 function ligneMvt(m, avecArt) {
-  const an = K.annules.has(m.id), qui = an && mvts.find(x => x.t === 'X' && x.a === m.id), quoi = motGenre(m), mo = m.r && !['conso', 'achat', 'compte', 'retour', 'initial'].includes(m.r) && MOTIF[m.r];
+  const an = K.annules.has(m.id), qui = an && mvts.find(x => x.t === 'X' && x.a === m.id), quoi = motGenre(m), mo = precision(m);
   return `<li><div class="li mvt"><span class="n">${avecArt ? `<a href="${lien(m.i)}">${esc(art(m.i).nom)}</a>` : quoi}${avecArt ? `<span class="genre g${genre(m)}">${svg(ICOG[genre(m)])}${quoi}</span>` : ''}<small>${esc([avecArt ? art(m.i).ref && 'N° ' + art(m.i).ref : JOURS(m.d), mo, m.t === 'A' && `de ${m.av || 'sans adresse'} à ${m.ap || 'sans adresse'}`, m.o && D.commandes[m.o]?.num, m.t === 'I' && 'compté ' + nb(m.n), m.h && 'Chantier ' + m.h, m.k > 0 && 'le stock affichait ' + nb(Calc.net(-m.q - m.k)), m.c].filter(Boolean).join(' · '))}</small></span>${m.t === 'A' ? `<span></span><small>${esc(nomU(m.u))}, ${heure(m.d)}</small><span></span></div></li>` : `<span class="q d${an ? ' barre-non' : ''}">${m.q > 0 ? '+' : ''}${nb(m.q).replace('-', '−')}${art(m.i).unite ? ' ' + esc(art(m.i).unite) : ''}</span><small>${esc(nomU(m.u))}, ${heure(m.d)}</small>${an ? `<small class="d">Annulé${qui ? ' par ' + esc(nomU(qui.u)) : ''}</small>` : m.u !== moi.id && !peut('inventaire') ? '<span></span>' : `<button class="${aConf === m.id ? 'd' : 'l'}" id="x-${esc(m.id)}" data-a="annuler" data-id="${esc(m.id)}"${aConf === m.id ? '' : ` aria-label="Annuler ${quoi.toLowerCase()} ${esc(art(m.i).nom)}"`}${wr()}>${aConf === m.id ? 'Confirmer l’annulation' : 'Annuler'}</button>`}</div></li>`}`;
 }
 function ligneCde(id) { const c = D.commandes[id], o = K.O[id]; return `<li><button class="li cd" id="c-${esc(id)}" data-a="commande" data-id="${esc(id)}"><span class="n">${esc(nomF(c.four))}<small>${esc(c.num)} · ${esc(nomU(c.u))}</small></span><span class="d q">${eur(o.total)}</span><small>${plur(o.lignes.length, 'article')}${o.ouverte && c.prevue ? ', prévue le ' + dj(c.prevue) : ''}</small><span class="et ${o.retard ? 'retard' : o.st}">${o.retard ? 'En retard' : STC[o.st]}</span></button></li>`; }
@@ -467,7 +468,7 @@ dlg.addEventListener('change', e => { if (e.target.id === 'f-fic' && e.target.fi
 }, dlg.querySelector('form')); });
 dlg.addEventListener('focusin', e => { if (e.target.name === 'rech' && !(F.kind === 'mouvement' && V('i'))) cherche(); });
 /* ---------- Import / export ---------- */
-const COLS = { nom: /^(nom|d[ée]signation|article|libell[ée]|produit)/, ref: /^(r[ée]f|code|sku)/, unite: /^unit/, stock: /^(stock|quantit|qt)/, prix: /^(prix|co[uû]t|pu)/, four: /^fourn/, delai: /^d[ée]lai/, lieu: /^(empl|lieu|rayon)/, lot: /^(cond|lot|colis)/, consoMois: /^conso/ };
+const COLS = { nom: /^(nom|d[ée]signation|article|libell[ée]|produit)/, ref: /^(r[ée]f|code|sku)/, unite: /^unit/, stock: /^(stock|quantit|qt)/, prix: /^(prix|co[uû]t|pu)/, four: /^fourn/, delai: /^d[ée]lai/, lieu: /^(empl|lieu|rayon|adresse)/, lot: /^(cond|lot|colis)/, consoMois: /^conso/ };
 // Export Navision : on ne garde que la référence, la désignation, le fournisseur, le stock et l’adresse.
 const NAV = { 'n°': 'ref', 'désignation': 'nom', 'n° fournisseur': 'four', 'solde période stock': 'stock', 'n° emplacement': 'lieu' };
 function lisTableau(t) {
@@ -482,8 +483,10 @@ function lisTableau(t) {
   }
   return { l, saut, nav };
 }
-const csv = L => '\ufeff' + L.map(r => r.map(c => { let s = typeof c === 'number' ? nv(c) : String(c ?? ''); if (typeof c !== 'number' && /^[=+\-@\t]/.test(s)) s = "'" + s; return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';')).join('\n');
-async function sauve(nom, L) { const t = csv(L); if (dl) try { await dl.save({ filename: nom, data: t }); return; } catch (e) { if (e.code === 'declined') return; } ouvre('texte', { txt: t.slice(1) }); }
+async function sauve(nom, feuille, colonnes, lignes) {
+  oblige(lignes.length, 'Il n’y a rien à exporter.'); oblige(dl, 'Votre navigateur ne permet pas d’enregistrer le fichier.'); await chargeExcel();
+  try { await dl.save({ filename: `${nom}-${isoJ(Date.now())}.xlsx`, data: ecrisExcel(feuille, colonnes, lignes) }); toast(`Fichier Excel prêt : ${plur(lignes.length, 'ligne')}.`); } catch (e) { if (e.code !== 'declined') throw { saisie: 'Le fichier n’a pas pu être enregistré. Réessayez.' }; }
+}
 const texteCde = id => { const c = D.commandes[id], L = F?.kind === 'commande' && $('#lignes') ? [...dlg.querySelectorAll('[data-l]')].map(e => ({ i: e.dataset.l, q: num(e.value) || 0 })).filter(l => l.q > 0) : K.O[id].lignes; return `Commande ${c.num}\n\nBonjour,\n\nMerci de nous livrer :\n` + L.map(l => `- ${art(l.i).refF || art(l.i).ref ? (art(l.i).refF || art(l.i).ref) + ' : ' : ''}${art(l.i).nom}, ${nb(l.q)} ${art(l.i).unite || ''}`).join('\n') + '\n\nMerci de confirmer la date de livraison.\n' + moi.nom; };
 /* ---------- Actions ---------- */
 const ajouteCde = async (four, lignes) => {
@@ -554,8 +557,14 @@ const ACT = {
   async annulercde(d) { await base.merge('commandes', d.id, { statut: 'annulee' }); ferme(); toast('Commande annulée.', ['Rétablir', () => base.merge('commandes', d.id, { statut: 'brouillon' })]); },
   async solder(d) { await base.merge('commandes', d.id, { statut: 'soldee' }); ferme(); toast('Commande close.', ['Rouvrir', () => base.merge('commandes', d.id, { statut: 'envoyee' })]); },
   imprimer: () => ouvre('imprimer'),
-  exporter: () => sauve('stock-' + isoJ(Date.now()) + '.csv', [['nom', 'référence', 'référence fournisseur', 'unité', 'stock', 'prix', 'fournisseur', 'délai', 'emplacement', 'conditionnement', 'conso mois', 'classe', 'sécurité', 'point de commande', 'niveau cible', 'en commande', 'à commander', 'état'], ...actifs().sort(tri).map(i => { const a = art(i), r = K.R[i]; return [a.nom, a.ref, a.refF, a.unite, r.stock, Calc.net(r.pmp), a.four ? nomF(a.four) : '', r.L, a.lieu, a.lot || 1, Calc.net(r.d * 30), r.abc, r.ss, r.rop, r.cible, r.encours, r.acmd, ETAT[r.etat]]; })]),
-  exporterj: () => sauve('historique-' + isoJ(Date.now()) + '.csv', [['date', 'saisie', 'article', 'numéro', 'quantité', 'compté', 'chantier', 'ancienne adresse', 'nouvelle adresse', 'motif', 'personne', 'commentaire', 'annulé'], ...saisies().map(m => [dt(m.d), motGenre(m), art(m.i).nom, art(m.i).ref, m.t === 'A' ? '' : m.q, m.n, m.h, m.av, m.ap, MOTIF[m.r], nomU(m.u), m.c, K.annules.has(m.id) ? 'oui' : ''])]),
+  exporter: () => sauve('stock', 'Stock', [['Nom', 46], ['Référence', 15], ['Référence fournisseur', 18], ['Adresse', 13], ['Stock', 10], ['Unité', 10], ['État', 20], ['Fournisseur', 24], ['Prix', 10], ['Délai', 10], ['Conditionnement', 18], ['Conso mois', 11], ['Classe', 10], ['Sécurité', 11], ['Point de commande', 14], ['Niveau cible', 11], ['En commande', 13], ['À commander', 13]],
+    actifs().sort(tri).map(i => { const a = art(i), r = K.R[i]; return [a.nom, a.ref, a.refF, a.lieu, r.stock, a.unite, ETAT[r.etat], a.four ? nomF(a.four) : '', Calc.net(r.pmp) || '', r.L, a.lot || 1, Calc.net(r.d * 30), r.abc, r.ss, r.rop, r.cible, r.encours, r.acmd]; })),
+  // Exactement ce que la page montre : la recherche et les filtres choisis s’appliquent.
+  exporterj() {
+    const L = saisies(), an = L.some(m => K.annules.has(m.id));
+    return sauve('historique', 'Historique', [['Date', 13, 'date'], ['Heure', 10, 'heure'], ['Type de saisie', 23], ['Article', 46], ['Numéro', 15], ['Quantité', 12], ['Unité', 10], ['Stock compté', 12], ['Chantier', 24], ['Ancienne adresse', 15], ['Nouvelle adresse', 15], ['Personne', 20], ['Précision', 26], ['Commentaire', 30], ['Annulé', 11]],
+      L.map(m => [m.d, m.d, motGenre(m), art(m.i).nom, art(m.i).ref, m.t === 'A' ? '' : m.q, m.t === 'A' ? '' : art(m.i).unite, m.n, m.h, m.av, m.ap, nomU(m.u), precision(m), m.c, an ? K.annules.has(m.id) ? 'Oui' : 'Non' : '']));
+  },
   demo: () => lanceDemo(), quitterdemo: () => { mem.set('sessionStorage', 'stock.demo', null); location.reload(); }
 };
 // champ : identifiant du champ à corriger, où le message s’affiche.

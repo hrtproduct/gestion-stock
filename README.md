@@ -80,6 +80,6 @@ Ce dépôt est public : n’y mettez jamais de sauvegarde, d’export Navision, 
 - `public/commun.js` : erreurs de saisie et taille du texte ; `public/hors-ligne.js` : ouverture sans réseau (ne garde jamais les données)
 - `public/police/` : Atkinson Hyperlegible Next, Braille Institute (licence SIL OFL 1.1)
 - `UX-UI-REFERENCE/` : règles suivies par l’interface ; `AUDIT-UX.md` : note obtenue et ce qui reste à vérifier
-- `public/excel.js` : lecture des fichiers `.xlsx`, sans programme extérieur ; l’ancien format `.xls` n’est pas lu
+- `public/excel.js` : lecture et écriture des fichiers `.xlsx`, sans programme extérieur ; l’ancien format `.xls` n’est pas lu
 - `docs/` : audit, formules, sources, tests et suite prévue ; `CHANGELOG.md` : ce qui a changé
 - `tests/` : `npm install`, `npm test`, `node tests/simulation.js` pour vérifier les seuils, et `node tests/navigateur.js` avec Playwright

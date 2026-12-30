@@ -103,7 +103,7 @@ async function lance() {
   const user = { me: async () => ({ id: moi.id, name: moi.nom }), can: async () => true, profiles: async l => Object.fromEntries(l.map(i => [i, { name: '' }])) };
   const annonce = () => surPairs.forEach(f => f({ peers: [...pairs].map(by => ({ kind: 'viewer', by, presence: {} })) }));
   const room = { presence: async () => {}, onPeers: f => { surPairs.push(f); annonce(); } };
-  const downloads = { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/csv' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); } };
+  const downloads = { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); } };
   self.SOCLE = { mode, admin: mode === 'admin', droits: Commun.DROITS[mode], api, mdp: moi.mdp, fen: { accueil: () => { choisi(''); location.hash = ''; location.reload(); }, equipe: () => equipe(), comptes, motDePasse, sauvegarde, sortir }, use: async n => ({ db, user, room, downloads })[n] || null };
   const coupe = document.createElement('div'); coupe.className = 'coupe'; coupe.setAttribute('role', 'status'); coupe.hidden = true; coupe.textContent = 'Pas de réseau. Votre panier est gardé. Vous pourrez valider quand il reviendra.'; $('#tete').after(coupe);
   let premier = true, minuteur, reprise, lien;
